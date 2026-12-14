@@ -21,10 +21,13 @@ import {
   CARD_WIDTH,
   CARD_ZONES,
   formatCapacity,
+  GLYPH_MAX,
   GLYPH_MIN,
   layoutShareCard,
   MAX_GLYPHS,
+  MIN_GAP,
   sealInnerWidth,
+  smallDrawingZoom,
   shareDescription,
   textBox,
   TITLE_MAX_LINES,
@@ -328,12 +331,13 @@ describe('selo do juiz na prévia (AD-135 + AD-143)', () => {
 });
 
 describe('constelação de runas', () => {
-  it('cada peça é um glifo de 40–56 px com a runa v2 do tipo, traço na cor da raridade', () => {
+  it('cada peça é um glifo de 40–56 px vezes o zoom do desenho pequeno, com a runa v2 do tipo, traço na cor da raridade', () => {
     const layout = CASES[0]![1];
     expect(layout.glyphs).toHaveLength(approved.graph.nodes.length);
+    const zoom = smallDrawingZoom(approved.graph.nodes.length);
     for (const g of layout.glyphs) {
       expect(g.r * 2).toBeGreaterThanOrEqual(40);
-      expect(g.r * 2).toBeLessThanOrEqual(56);
+      expect(g.r * 2).toBeLessThanOrEqual(56 * zoom + 0.01);
       expect(RUNES_V2[g.rune]).toBeTruthy();
     }
     const cache = layout.glyphs.find((g) => approved.graph.nodes.find((n) => n.id === g.id)!.type === 'cache_redis')!;
@@ -342,6 +346,22 @@ describe('constelação de runas', () => {
     const d = /d="([^"]+)"/.exec(RUNES_V2['rune-cache_redis']!)![1]!;
     expect(svg).toContain(d);
     expect(svg).not.toContain('var(--rune-node');
+  });
+
+  it('zoom do desenho pequeno (AD-169): 2,2× com 1 peça, 0,2× a menos por peça, 1× a partir de 7', () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 7, 8, 60].map(smallDrawingZoom)).toEqual([1, 2.2, 2, 1.8, 1.6, 1.4, 1.2, 1, 1, 1]);
+  });
+
+  it('desenho pequeno escala os glifos: 1 peça a 2,2×, 3 peças a 1,8×, sem encostar e dentro da constelação', () => {
+    const one = layoutShareCard({ v: 1, problemId: SANDBOX_PROBLEM_ID, graph: chain(1), title: 'Uma peça' });
+    expect(one.glyphs).toHaveLength(1);
+    expect(one.glyphs[0]!.r * 2).toBeCloseTo(GLYPH_MAX * 2.2, 5);
+    const three = CASES[4]![1];
+    expect(three.glyphs).toHaveLength(3);
+    for (const g of three.glyphs) expect(g.r * 2).toBeCloseTo(GLYPH_MAX * 1.8, 5);
+    for (const a of three.glyphs) for (const b of three.glyphs) if (a !== b) expect(Math.hypot(a.cx - b.cx, a.cy - b.cy)).toBeGreaterThanOrEqual(a.r * 2 * MIN_GAP);
+    const big = CASES[5]![1];
+    for (const g of big.glyphs) expect(g.r * 2).toBeLessThanOrEqual(GLYPH_MAX);
   });
 
   it('desenho grande (60 e 200 peças): no máximo 36 glifos, sem encostar, e o "+N" conta o resto', () => {

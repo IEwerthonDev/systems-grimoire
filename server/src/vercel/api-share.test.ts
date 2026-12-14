@@ -147,7 +147,7 @@ describe('api/share', () => {
     expect(meta('og:title')).toBe('Meu &lt;encurtador&gt; · Systems Grimoire');
     expect(meta('og:description')).toContain('2 peças · 1 conexão');
     // URL versionada (AD-143): arte nova, URL nova, para o X e a CDN buscarem de novo
-    expect(meta('og:image')).toBe(`https://systems-grimoire.vercel.app/d/${slug}/og-v2.png`);
+    expect(meta('og:image')).toBe(`https://systems-grimoire.vercel.app/d/${slug}/og-v3.png`);
     expect(meta('og:image:width')).toBe('1200');
     expect(meta('og:image:height')).toBe('630');
     expect(meta('og:url')).toBe(`https://systems-grimoire.vercel.app/d/${slug}`);

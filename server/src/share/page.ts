@@ -17,7 +17,7 @@ export function pagePath(slug: string): string {
  * Versão da arte da prévia (AD-143). O X e a CDN guardam a imagem pela URL (`immutable`), então arte nova pede URL
  * nova: as metas apontam para `/d/<slug>/og-v<N>.png`. `/d/<slug>/og.png` continua servindo (links já colados).
  */
-export const OG_IMAGE_VERSION = 2;
+export const OG_IMAGE_VERSION = 3;
 
 export function imagePath(slug: string): string {
   return `/d/${encodeURIComponent(slug)}/og-v${OG_IMAGE_VERSION}.png`;

@@ -350,17 +350,28 @@ interface Placed {
 
 /** Até quanto um eixo pode esticar em relação ao outro: um desenho comprido e baixo ainda ocupa a altura. */
 const MAX_STRETCH = 1.8;
+/** Zoom máximo do desenho pequeno: 1 peça vira um glifo de 123 px em vez de 56. */
+export const SMALL_DRAWING_ZOOM_MAX = 2.2;
 
-function fitPoints(points: Placed[], inner: Box): (p: Placed) => { x: number; y: number } {
+/**
+ * Desenho pequeno não fica minúsculo no feed (AD-169): a 500 px, um glifo de 56 px vira 23 px. Com poucas peças o
+ * desenho inteiro aproxima (glifos e vãos), 2,2× com 1 peça, 0,2× a menos por peça, até 1× a partir de 7.
+ */
+export function smallDrawingZoom(pieces: number): number {
+  if (pieces <= 0) return 1;
+  return Math.round(Math.max(1, Math.min(SMALL_DRAWING_ZOOM_MAX, 2.4 - 0.2 * pieces)) * 100) / 100;
+}
+
+function fitPoints(points: Placed[], inner: Box, zoom = 1): (p: Placed) => { x: number; y: number } {
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
   const minX = Math.min(...xs);
   const minY = Math.min(...ys);
   const spanW = Math.max(...xs) - minX;
   const spanH = Math.max(...ys) - minY;
-  /* teto de 1,1 por eixo: 2 ou 3 peças não voam para os cantos */
-  let sx = spanW > 0 ? Math.min(inner.w / spanW, 1.1) : 1;
-  let sy = spanH > 0 ? Math.min(inner.h / spanH, 1.1) : 1;
+  /* teto de 1,1 por eixo (vezes o zoom do desenho pequeno): 2 ou 3 peças não voam para os cantos */
+  let sx = spanW > 0 ? Math.min(inner.w / spanW, 1.1 * zoom) : 1;
+  let sy = spanH > 0 ? Math.min(inner.h / spanH, 1.1 * zoom) : 1;
   if (spanW > 0 && spanH > 0) {
     sx = Math.min(sx, sy * MAX_STRETCH);
     sy = Math.min(sy, sx * MAX_STRETCH);
@@ -395,13 +406,14 @@ function layoutConstellation(design: SharedDesign, verdict: ShareVerdict | null,
   });
   const all: Placed[] = nodes.map((n) => ({ id: n.id, x: (n.position?.x ?? 0) + NODE_W / 2, y: (n.position?.y ?? 0) + NODE_H / 2 }));
   const byId = new Map(all.map((p) => [p.id, p]));
-  const pad = GLYPH_MAX / 2 + 10;
+  const zoom = smallDrawingZoom(nodes.length);
+  const pad = (GLYPH_MAX * zoom) / 2 + 10;
   const inner: Box = { x: area.x + pad, y: area.y + pad, w: area.w - pad * 2, h: area.h - pad * 2 };
 
-  /* diâmetro: 56 com poucas peças, encolhe até 40 para caber o vão entre vizinhos */
-  const place = fitPoints(all, inner);
+  /* diâmetro: 56 com poucas peças (vezes o zoom do desenho pequeno), encolhe até 40 para caber o vão entre vizinhos */
+  const place = fitPoints(all, inner, zoom);
   const at0 = all.map((p) => place(p));
-  const roomy = Math.max(GLYPH_MIN, Math.min(GLYPH_MAX, 62 - nodes.length * 0.8));
+  const roomy = Math.max(GLYPH_MIN, Math.min(GLYPH_MAX * zoom, (62 - nodes.length * 0.8) * zoom));
   const diameter = Math.max(GLYPH_MIN, Math.min(roomy, nearest(at0) / MIN_GAP));
   const r = diameter / 2;
 
@@ -416,7 +428,7 @@ function layoutConstellation(design: SharedDesign, verdict: ShareVerdict | null,
     keptAt.push(p);
   }
   /* reescala só os que ficaram: a caixa só encolhe, então os vãos só crescem */
-  const fit = fitPoints(kept, inner);
+  const fit = fitPoints(kept, inner, zoom);
   const keptSet = new Set(kept.map((p) => p.id));
   const glyphs: CardGlyph[] = [];
   const at = new Map<string, CardGlyph>();

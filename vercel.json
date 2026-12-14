@@ -38,6 +38,10 @@
       "destination": "/api/sessions?id=:id"
     },
     {
+      "source": "/d/:slug/og-v3.png",
+      "destination": "/api/share?view=image&slug=:slug"
+    },
+    {
       "source": "/d/:slug/og-v2.png",
       "destination": "/api/share?view=image&slug=:slug"
     },
