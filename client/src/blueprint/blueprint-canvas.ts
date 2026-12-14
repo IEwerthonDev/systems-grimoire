@@ -172,6 +172,9 @@ function injectBlueprintStyles(): void {
       position: absolute;
       inset: 0;
       overflow: hidden;
+      /* a câmera é pan/zoom: o canvas nunca rola. Com hidden, foco ou scrollIntoView numa peça ou nota fora
+         da vista rolava o canvas e tudo ficava deslocado (embaixo do Grimório) sem jeito de voltar */
+      overflow: clip;
       touch-action: none;
       background-color: var(--sdq-canvas-bg);
       background-image:
@@ -348,6 +351,10 @@ export function mountBlueprintCanvas(host: HTMLElement): BlueprintCanvas {
   injectBlueprintStyles();
 
   const root = host;
+  /* navegador sem overflow: clip — mesmo efeito: o canvas não guarda rolagem nenhuma */
+  root.addEventListener('scroll', () => {
+    if (root.scrollLeft !== 0 || root.scrollTop !== 0) root.scrollTo(0, 0);
+  });
   root.classList.add('sdq-blueprint-host');
   root.setAttribute('data-testid', 'blueprint-canvas');
 

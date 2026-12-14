@@ -78,6 +78,9 @@ test('cria nota solta e presa, a nota acompanha a peça, desfazer volta e o Comp
   await expect(page.getByTestId('sim-start')).toBeVisible();
   await page.evaluate((g) => (window as unknown as { __BLUEPRINT__: { setGraph(x: unknown): void } }).__BLUEPRINT__.setGraph(g), graph);
   await expect(page.locator('.sdq-node')).toHaveCount(3);
+  /* setGraph não move a câmera: F enquadra o desenho na área livre (fora do Grimório e do painel da direita) */
+  await page.keyboard.press('f');
+  await expect(page.locator('.sdq-blueprint-world--slide')).toHaveCount(0);
 
   // solta: N sem seleção, clique no canvas, escreve e salva
   await page.keyboard.press('n');
@@ -93,6 +96,9 @@ test('cria nota solta e presa, a nota acompanha a peça, desfazer volta e o Comp
   expect(state![0]!.anchor.kind).toBe('free');
 
   // presa: seleciona a peça e usa o botão Nota (a ferramenta da barra)
+  /* a nota salva traz a câmera até ela e a API pode parar atrás do painel da direita: enquadra de novo */
+  await expect(page.locator('.sdq-blueprint-world--slide')).toHaveCount(0);
+  await page.keyboard.press('f');
   await page.getByTestId('blueprint-node-a').click({ position: { x: 60, y: 20 } });
   await page.getByTestId('canvas-note-tool').click();
   await page.getByTestId('canvas-note-editor').fill('API presa');
@@ -118,7 +124,9 @@ test('cria nota solta e presa, a nota acompanha a peça, desfazer volta e o Comp
   expect(Math.abs(noteAfter.y - noteBefore.y - (cardAfter.y - cardBefore.y))).toBeLessThan(2);
   expect(freeAfter).toEqual(freeBefore);
 
-  // apagar a nota e desfazer
+  // apagar a nota e desfazer (o arraste pode levar a nota para trás do painel da direita: enquadra antes)
+  await page.keyboard.press('f');
+  await expect(page.locator('.sdq-blueprint-world--slide')).toHaveCount(0);
   await pinned.getByTestId('canvas-note-delete').click();
   await expect(page.getByTestId('canvas-note')).toHaveCount(1);
   await page.keyboard.press('Control+z');
@@ -264,3 +272,21 @@ for (const [width, height] of [
     await expect(page.getByTestId('shared-view')).toBeVisible();
   });
 }
+
+test('o canvas nunca rola: foco ou scrollIntoView fora da vista não desloca a câmera', async ({ page }) => {
+  await page.goto('/play');
+  await page.getByTestId('library-sandbox-cta').click();
+  await expect(page.getByTestId('sim-start')).toBeVisible();
+  await page.evaluate((g) => (window as unknown as { __BLUEPRINT__: { setGraph(x: unknown): void } }).__BLUEPRINT__.setGraph(g), graph);
+  await expect(page.locator('.sdq-node')).toHaveCount(3);
+  const card = page.getByTestId('blueprint-node-a');
+  const before = (await card.boundingBox())!;
+  const scroll = await page.evaluate(() => {
+    const root = document.querySelector<HTMLElement>('[data-testid="blueprint-canvas"]')!;
+    root.scrollTo(400, 200);
+    document.querySelector('[data-testid="blueprint-node-a"]')!.scrollIntoView({ inline: 'start', block: 'start' });
+    return { left: root.scrollLeft, top: root.scrollTop };
+  });
+  expect(scroll).toEqual({ left: 0, top: 0 });
+  expect(await card.boundingBox()).toEqual(before);
+});
