@@ -114,6 +114,25 @@ export interface GameState {
   followX?: { open: boolean; reason: string } | null;
   /** Vídeo vertical do desenho (AD-175): o último Blob gravado, em bytes e milissegundos. */
   videoExport?: { status: 'recording' | 'done' | 'failed'; bytes: number; mimeType: string; durationMs: number } | null;
+  /** Duelo assíncrono (AD-178): o último duelo criado ou respondido nesta aba. */
+  duel?: {
+    role: 'challenger' | 'rival';
+    slug: string;
+    status: 'created' | 'invited' | 'answered';
+    challenger: import('@sdq/shared').DuelEntry;
+    you?: import('@sdq/shared').DuelEntry;
+    winner?: import('@sdq/shared').DuelSide;
+    place?: number;
+    responses?: number;
+  } | null;
+  /** Entrevistador ao vivo (AD-176/AD-177): perguntas feitas, nota de cada resposta e a de comunicação. */
+  liveInterview?: {
+    active: boolean;
+    current: string | null;
+    asked: Array<{ id: string; topic: string; score: number | null; mode: 'ai' | 'rules' | null }>;
+    communication: number | null;
+    voice: 'unsupported' | 'idle' | 'listening';
+  } | null;
   arena?: { state: 'loading' | 'live' | 'still' | 'paused'; origin: 'draft' | 'sealed' | 'sample'; missionId: string; rps: number; wounded: string[] } | null;
 }
 
