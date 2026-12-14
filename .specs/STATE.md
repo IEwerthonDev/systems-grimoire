@@ -4,7 +4,7 @@
 - Jogo: 5 missões da trilha (F1 → D1, chefe na D1), Laboratório, Entrevista e Ultimato (atrás de `VITE_ULTIMATUM_ENABLED`); link curto com notas e prévia.
 - Gate: `npm run gate` (eslint + typecheck + test); CI roda o mesmo, o bundle de produção e o orçamento de JS da landing.
 - Funções da Vercel: 8 de 12 (auth, cron, judge, mentor, progress, rogue, sessions, share).
-- `main` com a AD-169 (14/12/2026): desequilíbrio do Game Server ao escalar no canvas, nota ao clicar numa peça, prévia do link com desenho pequeno maior. Antes, AD-165: runa Game Server só no Laboratório (servidor com estado: tick, partida presa a uma réplica, LB Por sessão, queda leva as partidas), motivo da sala de espera ensina que espera acima de 30 s vira falha, textos sem marca real (lista única em `libs/shared/src/i18n/real-brands.ts`).
+- `main` com a AD-169 (14/12/2026): juiz e mentor de IA sem marca real (AD-166), desequilíbrio do Game Server ao escalar no canvas, nota ao clicar numa peça, prévia do link com desenho pequeno maior. Antes, AD-165: runa Game Server só no Laboratório (servidor com estado: tick, partida presa a uma réplica, LB Por sessão, queda leva as partidas), motivo da sala de espera ensina que espera acima de 30 s vira falha, textos sem marca real (lista única em `libs/shared/src/i18n/real-brands.ts`).
 - Orçamento da landing: entrada 14,4 KB de 35 KB gzip desde a AD-160 (o motor do palco é import dinâmico).
 - Última decisão: AD-169. Próxima: AD-170.
 
@@ -29,6 +29,7 @@ Resumo das ADs 146 a 169 (texto completo e testes no [ADS.md](ADS.md)):
 - AD-163 — Prévia do link com sala de espera mostra "Deixa passar L req/s", da mesma `waitingRoomPass` do aviso do topo.
 - AD-164 — Link que não atende nada a tempo (vazão 0 com carga) mostra "Atende a tempo 0 req/s" em vez de "p95 0 ms"; a página só-leitura mostra "—".
 - AD-165 — Runa Game Server (só no Laboratório): partidas inteiras por réplica (0,25 ms de CPU por jogador por tick), LB sem afinidade erra 1 − 1/N, queda leva 1/N, escalar não move partida; números na seção `### AD-165` do ADS.md.
+- AD-166 — Juiz e mentor de IA proibidos de citar marca real (instrução em PT/EN com a lista de `real-brands.ts`) e salvaguarda `neutralizeRealBrands` troca a marca que escapar pelo nome genérico da runa.
 - AD-167 — Escalar o Game Server anima acima do cartão as réplicas antigas cheias e as novas vazias, minuto a minuto da partida, até equilibrar; parado no minuto 0 com Reduzir movimento.
 - AD-168 — Ferramenta Nota armada + clique na peça prende a nota nela; uma nota por peça/conexão (abre a existente); no link, clicar na peça com nota abre o leitor.
 - AD-169 — Prévia do link com poucas peças aproxima a constelação (até 2,2× com 1 peça); `OG_IMAGE_VERSION` 3.
