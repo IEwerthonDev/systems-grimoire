@@ -2,6 +2,8 @@ export type SoundId = 'place' | 'connect' | 'submit' | 'goal';
 
 export interface PlaySoundOptions {
   enabled?: boolean;
+  /** Master volume 0–1 from the "Volume" setting (AD-172). */
+  volume?: number;
   /** Injected for tests. */
   context?: AudioContextLike | null;
 }
@@ -40,7 +42,8 @@ const FREQUENCIES: Record<SoundId, number> = {
 
 let sharedContext: AudioContextLike | null | undefined;
 
-function getAudioContext(): AudioContextLike | null {
+/** The page's single AudioContext, created on first use (null where Web Audio is missing). */
+export function getAudioContext(): AudioContextLike | null {
   if (sharedContext !== undefined) {
     return sharedContext;
   }
@@ -80,7 +83,8 @@ export interface Tone {
 
 /** A short synthesized phrase (effects layer): same context, same gate as `playSound`. */
 export function playTones(tones: readonly Tone[], options: PlaySoundOptions = {}): void {
-  if (options.enabled === false || tones.length === 0) {
+  const volume = options.volume ?? 1;
+  if (options.enabled === false || tones.length === 0 || volume <= 0) {
     return;
   }
   try {
@@ -100,7 +104,7 @@ export function playTones(tones: readonly Tone[], options: PlaySoundOptions = {}
       osc.type = tone.type ?? 'sine';
       osc.frequency.setValueAtTime(tone.freq, start);
       gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.linearRampToValueAtTime(tone.gain ?? 0.06, start + Math.min(0.02, dur / 4));
+      gain.gain.linearRampToValueAtTime(Math.max(0.0001, (tone.gain ?? 0.06) * volume), start + Math.min(0.02, dur / 4));
       gain.gain.linearRampToValueAtTime(0.0001, start + dur);
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -113,7 +117,8 @@ export function playTones(tones: readonly Tone[], options: PlaySoundOptions = {}
 }
 
 export function playSound(id: SoundId, options: PlaySoundOptions = {}): void {
-  if (options.enabled === false) {
+  const volume = options.volume ?? 1;
+  if (options.enabled === false || volume <= 0) {
     return;
   }
 
@@ -133,7 +138,7 @@ export function playSound(id: SoundId, options: PlaySoundOptions = {}): void {
     osc.type = 'sine';
     osc.frequency.setValueAtTime(FREQUENCIES[id], now);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.08, now + 0.01);
+    gain.gain.linearRampToValueAtTime(Math.max(0.0001, 0.08 * volume), now + 0.01);
     gain.gain.linearRampToValueAtTime(0.0001, now + 0.12);
     osc.connect(gain);
     gain.connect(ctx.destination);

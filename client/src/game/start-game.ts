@@ -1,7 +1,8 @@
 import { mountBlueprintCanvas, type BlueprintCanvas } from '../blueprint/blueprint-canvas';
 import { bootstrapApp, reenterFromUrl } from '../bootstrap';
 import { applyDocumentLanguage, getLocale } from '../i18n/locale';
-import { applyPalettePreference, watchSystemScheme } from '../theme/palette-preference';
+import { applyPalettePreference, PALETTE_CHANGE_EVENT, watchSystemScheme } from '../theme/palette-preference';
+import { playSfx } from '../audio/sfx';
 import { startResponsiveLayout } from '../ui/responsive';
 import { watchKeyboardInset, watchLayoutBand } from '../ui/breakpoints';
 import { e2eHooksEnabled, installE2eHooks } from '../e2e-hooks';
@@ -20,6 +21,7 @@ export function startGame(app: HTMLElement): void {
   started = true;
   applyPalettePreference();
   watchSystemScheme();
+  window.addEventListener(PALETTE_CHANGE_EVENT, () => playSfx('palette'));
   const blueprintHost =
     (document.getElementById('blueprint-root') as HTMLElement | null) ??
     (() => {

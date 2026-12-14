@@ -7,6 +7,7 @@ import { createDomStage } from './dom-stage';
 import { createEffectsDirector, type EffectsDirector } from './effects-director';
 import { fxBus } from './fx-bus';
 import { createFxSound } from './fx-sound';
+import { sfxVolume } from '../audio/sfx';
 import { applyMotionPreference, fxQualityChoice, isReducedMotion, MOTION_CHANGE_EVENT } from './motion';
 import { detectQuality, readQualityEnv, type FxQuality } from './quality';
 
@@ -48,7 +49,7 @@ export function mountVfx(options: VfxOptions): Vfx {
     quality: pickQuality(),
     adaptive: () => fxQualityChoice(storage) === 'auto',
     reduced,
-    sound: createFxSound({ enabled: soundOn }),
+    sound: createFxSound({ enabled: soundOn, volume: () => sfxVolume(storage) }),
     onState: (state) => {
       if (typeof window !== 'undefined' && window.__GAME_STATE__) window.__GAME_STATE__.fx = state;
     },

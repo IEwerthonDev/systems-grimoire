@@ -1,6 +1,7 @@
 import { getLocale, LOCALE_CHANGE_EVENT, setLocale, type Locale } from '../i18n/locale';
 import { t } from '../i18n/t';
-import { GRID_MODES, loadPreferences, setSoundEnabled, TEXT_SCALES, type UserPreferences } from '../storage/preferences';
+import { GRID_MODES, loadPreferences, setSoundEnabled, setSoundVolume, TEXT_SCALES, type UserPreferences } from '../storage/preferences';
+import { playSfx } from '../audio/sfx';
 import {
   cvdStatesChoice,
   effectivePalette,
@@ -105,6 +106,9 @@ function injectSettingsStyles(): void {
     }
     .sdq-settings-panel[hidden] { display: none !important; }
     .sdq-settings-root[hidden] { display: none !important; }
+    .sdq-settings-panel__volume { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+    .sdq-settings-panel__volume input { width: 120px; min-height: 32px; }
+    .sdq-settings-panel__volume output { min-width: 4ch; text-align: right; font: 600 13px var(--g-font-mono); }
     .sdq-settings-panel__row {
       display: flex;
       align-items: center;
@@ -209,6 +213,33 @@ export function mountSettingsPanel(
   soundToggle.setAttribute('data-testid', 'settings-sound-toggle');
   soundToggle.checked = loadPreferences(storage).soundEnabled;
   soundRow.append(soundLabel, soundToggle);
+
+  const volumeRow = document.createElement('div');
+  volumeRow.className = 'sdq-settings-panel__row';
+  const volumeLabel = document.createElement('label');
+  volumeLabel.htmlFor = 'sdq-sound-volume';
+  const volumeInput = document.createElement('input');
+  volumeInput.type = 'range';
+  volumeInput.min = '0';
+  volumeInput.max = '100';
+  volumeInput.step = '5';
+  volumeInput.id = 'sdq-sound-volume';
+  volumeInput.setAttribute('data-testid', 'settings-sound-volume');
+  const volumeValue = document.createElement('output');
+  volumeValue.htmlFor.add('sdq-sound-volume');
+  volumeValue.setAttribute('data-testid', 'settings-sound-volume-value');
+  const volumeBox = document.createElement('span');
+  volumeBox.className = 'sdq-settings-panel__volume';
+  volumeBox.append(volumeInput, volumeValue);
+  volumeRow.append(volumeLabel, volumeBox);
+  const syncVolume = (): void => {
+    const prefs = loadPreferences(storage);
+    volumeInput.value = String(prefs.soundVolume);
+    volumeValue.textContent = `${prefs.soundVolume}%`;
+    volumeInput.disabled = !prefs.soundEnabled;
+    volumeInput.setAttribute('aria-valuetext', `${prefs.soundVolume}%`);
+  };
+  syncVolume();
 
   const motionRow = document.createElement('div');
   motionRow.className = 'sdq-settings-panel__row';
@@ -482,6 +513,7 @@ export function mountSettingsPanel(
     syncPalette();
     openBtn.textContent = t('settings.title', undefined, storage);
     soundLabel.textContent = t('settings.sound', undefined, storage);
+    volumeLabel.textContent = t('settings.soundVolume', undefined, storage);
     motionLabel.textContent = t('settings.motion', undefined, storage);
     motionHint.textContent = t('settings.motionHint', undefined, storage);
     localeLabel.textContent = t('settings.language', undefined, storage);
@@ -504,7 +536,7 @@ export function mountSettingsPanel(
     paint();
   };
 
-  panel.append(paletteGroup, systemRow, systemPair, cvdRow, glowRow.row, textRow.row, gridRow.row, soundRow, motionRow, fxRow, localeRow);
+  panel.append(paletteGroup, systemRow, systemPair, cvdRow, glowRow.row, textRow.row, gridRow.row, soundRow, volumeRow, motionRow, fxRow, localeRow);
 
   const root = document.createElement('div');
   root.className = 'sdq-settings-root';
@@ -535,8 +567,15 @@ export function mountSettingsPanel(
 
   soundToggle.addEventListener('change', () => {
     const prefs = setSoundEnabled(soundToggle.checked, storage);
+    syncVolume();
     callbacks.onSoundChange?.(prefs);
   });
+  volumeInput.addEventListener('input', () => {
+    const prefs = setSoundVolume(Number(volumeInput.value), storage);
+    syncVolume();
+    callbacks.onSoundChange?.(prefs);
+  });
+  volumeInput.addEventListener('change', () => playSfx('rune-drop', { storage }));
   motionToggle.addEventListener('change', () => {
     setReduceMotion(motionToggle.checked, storage);
     callbacks.onMotionChange?.(motionToggle.checked);

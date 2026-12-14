@@ -1,4 +1,5 @@
 import type { RunLog, RunState } from '@sdq/shared';
+import { playSfx } from '../audio/sfx';
 import {
   analyzeTopology,
   applySimulationChange,
@@ -2257,6 +2258,7 @@ export function mountPhaseNavigation(
     if (componentPanel) componentPanel.render(selectedComponent && graph.nodes.some((n) => n.id === selectedComponent) ? selectedComponent : null);
   });
 
+  let soundedResult: JudgeResult | null = null;
   let missionResultFor: unknown = null;
 
   let runeUnlock: HTMLElement | null = null;
@@ -2475,6 +2477,10 @@ export function mountPhaseNavigation(
         resultPanel.render(judgeResult);
       }
       resultHost.hidden = false;
+      if (soundedResult !== judgeResult) {
+        soundedResult = judgeResult;
+        playSfx('judge-note', { storage: options.storage });
+      }
       if (resultPanel && mission && missionResultFor !== judgeResult) {
         missionResultFor = judgeResult;
         const record = loadProgressState(options.storage).quests[problemId];

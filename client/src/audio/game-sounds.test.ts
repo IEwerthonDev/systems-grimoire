@@ -38,14 +38,14 @@ describe('playGameSound', () => {
     const spy = vi.spyOn(sound, 'playSound').mockImplementation(() => undefined);
     savePreferences({ soundEnabled: true }, storage);
     playGameSound('place', storage);
-    expect(spy).toHaveBeenCalledWith('place', { enabled: true });
+    expect(spy).toHaveBeenCalledWith('place', { enabled: true, volume: 0.6 });
   });
 
   it('calls playSound disabled when muted', () => {
     const spy = vi.spyOn(sound, 'playSound').mockImplementation(() => undefined);
     savePreferences({ soundEnabled: false }, storage);
     playGameSound('connect', storage);
-    expect(spy).toHaveBeenCalledWith('connect', { enabled: false });
+    expect(spy).toHaveBeenCalledWith('connect', { enabled: false, volume: 0.6 });
     void PREFERENCES_STORAGE_KEY;
   });
 });

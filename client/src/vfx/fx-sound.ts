@@ -1,9 +1,15 @@
-import { playSound, playTones, type AudioContextLike, type Tone } from '../audio/sound';
+import { playTones, type AudioContextLike, type Tone } from '../audio/sound';
+import { sfxForFx, type SfxId } from '../audio/sfx-events';
+import { playSfx } from '../audio/sfx';
 import type { FxEvent } from './fx-events';
 
 export interface FxSoundOptions {
   /** The player's "Sons" setting. */
   enabled: () => boolean;
+  /** The "Volume" setting, 0–1 (AD-172). */
+  volume?: () => number;
+  /** Themed kit player; injected for tests. */
+  sfx?: (id: SfxId, at: number) => void;
   /** Injected for tests. */
   context?: AudioContextLike | null;
   now?: () => number;
@@ -41,12 +47,6 @@ function phrase(e: FxEvent): Tone[] | null {
     case 'rogue.relic.gained':
       /* rings when the orb lands on the relic shelf (recipes: RELIC_DELAY_MS + flight) */
       return arpeggio([784, 1175], 0.1, 0.25, 0.04).map((tone) => ({ ...tone, at: (tone.at ?? 0) + 1.2 }));
-    case 'rogue.wave.started':
-      return [
-        { freq: 60, dur: 0.22, gain: 0.1 },
-        { freq: 60, at: 0.34, dur: 0.2, gain: 0.1 },
-        { freq: 60, at: 0.58, dur: 0.18, gain: 0.1 },
-      ];
     case 'rogue.wave.cleared':
       return arpeggio([523, 659, 784], 0.07, 0.22, 0.05);
     case 'rogue.wave.fixed':
@@ -55,13 +55,6 @@ function phrase(e: FxEvent): Tone[] | null {
       return [{ freq: 90, dur: 0.18, gain: 0.08 }];
     case 'rogue.wave.wounded':
       return arpeggio([220, 196, 147], 0.11, 0.26, 0.06);
-    case 'rogue.run.victory':
-      return arpeggio([523, 784, 1047], 0.14, 0.4, 0.06);
-    case 'rogue.run.broken':
-      return [
-        { freq: 110, dur: 2, gain: 0.06 },
-        { freq: 116, dur: 2, gain: 0.05 },
-      ];
     case 'boss.entered':
       return [
         { freq: 55, dur: 0.6, gain: 0.1 },
@@ -75,18 +68,6 @@ function phrase(e: FxEvent): Tone[] | null {
       ];
     case 'boss.phase':
       return e.index > 0 ? [{ freq: 70, dur: 0.4, gain: 0.09 }] : null;
-    case 'boss.slain':
-      return arpeggio([392, 523, 659, 784, 1047], 0.1, 0.35, 0.06);
-    case 'boss.prevailed':
-      return arpeggio([196, 147, 110, 73], 0.14, 0.4, 0.06);
-    case 'node.down':
-      return arpeggio([220, 150, 80], 0.1, 0.22, 0.06);
-    case 'mission.victory':
-      return [
-        { freq: 131, dur: 1.4, gain: 0.06 },
-        ...arpeggio(e.boss ? [392, 523, 659, 784, 1047] : [523, 659, 784, 1047], 0.12, 0.45, 0.06),
-        { freq: 1568, at: e.boss ? 0.62 : 0.5, dur: 0.5, gain: 0.03 },
-      ];
     case 'mission.loot': {
       const freq = Math.round(587 * 2 ** (Math.min(e.index, 12) / 12));
       const tones: Tone[] = [{ freq, dur: 0.14, gain: 0.04 }];
@@ -103,24 +84,26 @@ function phrase(e: FxEvent): Tone[] | null {
 }
 
 /**
- * One synthesized sound per effect (VFX.md §2, VFX-14), behind the player's sound setting. Invocação and conexão
- * play the game's `place` / `connect`.
+ * One sound per effect (VFX.md §2, VFX-14), behind the player's sound setting. The big moments use the themed kit
+ * (AD-172: rune, arrow, horde, bottleneck, fall, seal, victory, defeat); the rest keep a short tone at the same volume.
  */
 export function createFxSound(options: FxSoundOptions): (event: FxEvent) => void {
   const now = options.now ?? (() => Date.now());
+  const sfx = options.sfx ?? ((id: SfxId, at: number) => playSfx(id, { at }));
   let lastCrack = -Infinity;
   return (event) => {
     if (!options.enabled()) return;
-    const ctx = options.context !== undefined ? { context: options.context } : {};
-    if (event.kind === 'node.summoned') return playSound('place', ctx);
-    if (event.kind === 'edge.created') return playSound('connect', ctx);
-    if (event.kind === 'node.heat') {
-      if (event.level !== 'hot' && event.level !== 'saturated') return;
-      if (now() - lastCrack < CRACK_GAP_MS) return;
-      lastCrack = now();
-      return playTones([{ freq: 180, dur: 0.06, gain: 0.05, type: 'square' }], ctx);
+    const cues = sfxForFx(event);
+    if (cues) {
+      if (event.kind === 'node.heat') {
+        if (now() - lastCrack < CRACK_GAP_MS) return;
+        lastCrack = now();
+      }
+      for (const cue of cues) sfx(cue.id, cue.at);
+      return;
     }
     const tones = phrase(event);
-    if (tones) playTones(tones, ctx);
+    const ctx = options.context !== undefined ? { context: options.context } : {};
+    if (tones) playTones(tones, { ...ctx, volume: options.volume?.() ?? 1 });
   };
 }

@@ -69,16 +69,19 @@ describe('efeitos da tela de vitória (AD-119)', () => {
   });
 
   it('fanfarra e sino do espólio só tocam com o som ligado; o sino sobe a cada item', () => {
-    const on = audio();
-    createFxSound({ enabled: () => true, context: on })(victory);
-    expect(on.tones.length).toBeGreaterThan(3);
+    const cues: string[] = [];
+    createFxSound({ enabled: () => true, sfx: (id) => void cues.push(id) })(victory);
+    expect(cues).toEqual(['seal', 'victory']);
     const low = audio();
     createFxSound({ enabled: () => true, context: low })({ kind: 'mission.loot', index: 0, item: 'a', rarity: 'magic' });
     const high = audio();
     createFxSound({ enabled: () => true, context: high })({ kind: 'mission.loot', index: 5, item: 'b', rarity: 'magic' });
     expect(high.tones[0]!).toBeGreaterThan(low.tones[0]!);
+    const silent: string[] = [];
+    createFxSound({ enabled: () => false, sfx: (id) => void silent.push(id) })(victory);
+    expect(silent).toEqual([]);
     const off = audio();
-    createFxSound({ enabled: () => false, context: off })(victory);
+    createFxSound({ enabled: () => false, context: off })(loot);
     expect(off.tones).toEqual([]);
   });
 });

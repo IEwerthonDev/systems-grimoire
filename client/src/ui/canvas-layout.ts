@@ -1,4 +1,5 @@
 import type { WaitingRoomPass } from '@sdq/shared';
+import { playSfx } from '../audio/sfx';
 import type { SessionHeader } from './session-header';
 import { getLocale, LOCALE_CHANGE_EVENT } from '../i18n/locale';
 import { t, tReplace } from '../i18n/t';
@@ -1605,7 +1606,11 @@ export function mountCanvasLayout(shell: HTMLElement, options: MountCanvasLayout
     badge.className = 'sdq-cv-badge';
     badge.hidden = true;
     btn.append(panel.icon === 'grimoire' ? uiIcon('grimoire') : chromeIcon(panel.icon), label, badge);
-    btn.addEventListener('click', () => setLeftPanel(openLeft() === panel.id ? null : panel.id));
+    btn.addEventListener('click', () => {
+      const opening = openLeft() !== panel.id;
+      setLeftPanel(opening ? panel.id : null);
+      if (opening && panel.icon === 'grimoire') playSfx('grimoire-open');
+    });
     lrail.append(btn);
     railButtons.set(panel.id, { btn, label, badge });
   }

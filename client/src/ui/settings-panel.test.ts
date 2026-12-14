@@ -74,6 +74,27 @@ describe('settings-panel', () => {
     expect(loadPreferences(storage).soundEnabled).toBe(false);
   });
 
+  it('AD-172: volume visível nas Configurações, salvo entre visitas e desligado junto com o som', () => {
+    mountSettingsPanel(host, { storage });
+    (host.querySelector('[data-testid="settings-open"]') as HTMLButtonElement).click();
+    const volume = host.querySelector<HTMLInputElement>('[data-testid="settings-sound-volume"]')!;
+    const value = host.querySelector('[data-testid="settings-sound-volume-value"]')!;
+    expect(volume.value).toBe('60');
+    expect(value.textContent).toBe('60%');
+    volume.value = '25';
+    volume.dispatchEvent(new Event('input'));
+    expect(loadPreferences(storage).soundVolume).toBe(25);
+    expect(value.textContent).toBe('25%');
+    const toggle = host.querySelector<HTMLInputElement>('[data-testid="settings-sound-toggle"]')!;
+    toggle.checked = false;
+    toggle.dispatchEvent(new Event('change'));
+    expect(volume.disabled).toBe(true);
+    host.replaceChildren();
+    mountSettingsPanel(host, { storage });
+    expect(host.querySelector<HTMLInputElement>('[data-testid="settings-sound-volume"]')!.value).toBe('25');
+    expect(host.querySelector<HTMLInputElement>('[data-testid="settings-sound-toggle"]')!.checked).toBe(false);
+  });
+
   it('reduzir movimento: começa pela preferência do sistema e a escolha do jogador fica salva', () => {
     const original = window.matchMedia;
     window.matchMedia = ((q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;

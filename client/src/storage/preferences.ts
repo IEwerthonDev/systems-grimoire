@@ -4,6 +4,8 @@ export { PREFERENCES_STORAGE_KEY };
 
 export interface UserPreferences {
   soundEnabled: boolean;
+  /** "Volume" dos sons, 0–100 (AD-172). */
+  soundVolume: number;
   /** "Reduzir movimento": null follows the system preference. */
   reduceMotion: boolean | null;
   /** "Efeitos": `auto` picks by device and steps down if frames get slow. */
@@ -29,6 +31,7 @@ export const GRID_MODES: readonly UserPreferences['grid'][] = ['visible', 'subtl
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
   soundEnabled: true,
+  soundVolume: 60,
   reduceMotion: null,
   fxQuality: 'auto',
   palette: null,
@@ -40,6 +43,9 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   textScale: 100,
   grid: 'visible',
 };
+
+const clampVolume = (value: unknown): number =>
+  typeof value === 'number' && Number.isFinite(value) ? Math.round(Math.min(100, Math.max(0, value))) : DEFAULT_PREFERENCES.soundVolume;
 
 const schemePalette = (value: unknown, scheme: 'dark' | 'light', fallback: PaletteId): PaletteId =>
   isPaletteId(value) && PALETTES[value].scheme === scheme ? value : fallback;
@@ -70,6 +76,7 @@ export function loadPreferences(storage?: Storage): UserPreferences {
     const fxQualities: UserPreferences['fxQuality'][] = ['auto', 'high', 'medium', 'low', 'off'];
     return {
       soundEnabled: typeof parsed?.soundEnabled === 'boolean' ? parsed.soundEnabled : DEFAULT_PREFERENCES.soundEnabled,
+      soundVolume: clampVolume(parsed?.soundVolume),
       reduceMotion: typeof parsed?.reduceMotion === 'boolean' ? parsed.reduceMotion : DEFAULT_PREFERENCES.reduceMotion,
       fxQuality: fxQualities.includes(parsed?.fxQuality as UserPreferences['fxQuality'])
         ? (parsed?.fxQuality as UserPreferences['fxQuality'])
@@ -107,4 +114,8 @@ export function resetPreferences(storage?: Storage): void {
 
 export function setSoundEnabled(enabled: boolean, storage?: Storage): UserPreferences {
   return savePreferences({ soundEnabled: enabled }, storage);
+}
+
+export function setSoundVolume(volume: number, storage?: Storage): UserPreferences {
+  return savePreferences({ soundVolume: clampVolume(volume) }, storage);
 }
