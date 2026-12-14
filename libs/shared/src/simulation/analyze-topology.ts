@@ -27,6 +27,11 @@ const CRITICAL_SPOF_TYPES: ReadonlySet<ComponentType> = new Set([
  * replica of them takes the path down just like a lone app server (AD-154). Ruleset v3 of the Ultimato keeps the old list.
  */
 const SELF_RUN_SPOF_TYPES: ReadonlySet<ComponentType> = new Set(['microservice', 'auth_service', 'websocket_gateway', 'reverse_proxy']);
+/**
+ * Managed pieces the provider already runs over several zones (99.99 % in the engine, replicas add nothing): one unit
+ * in the drawing is not a single point of failure (AD-158). Ruleset v3 still flags the load balancer.
+ */
+const MANAGED_NOT_SPOF: ReadonlySet<ComponentType> = new Set(['load_balancer']);
 
 function finding(
   code: FindingCode,
@@ -461,6 +466,7 @@ export function analyzeTopology(
   // SPOF: critical types with one copy and no peer of same type (AD-130: a database counts its replication factor)
   for (const node of normalized.nodes) {
     if (!CRITICAL_SPOF_TYPES.has(node.type) && (legacyRules || !SELF_RUN_SPOF_TYPES.has(node.type))) continue;
+    if (!legacyRules && MANAGED_NOT_SPOF.has(node.type)) continue;
     const reps = dataCopies(node);
     const peers = normalized.nodes.filter((n) => n.type === node.type && n.id !== node.id);
     if (reps <= 1 && peers.length === 0) {

@@ -281,8 +281,15 @@ export const F1_MISSION: Mission = {
   bonuses: [
     {
       id: 'no-spof',
-      title: t('Sem ponto único no caminho de leitura', 'No single point of failure on the read path'),
-      check: { kind: 'noFinding', code: 'SPOF', on: ['load_balancer', 'app_server', 'cache_redis'] },
+      title: t('Balanceador redundante ou gerenciado e nenhum ponto único', 'Redundant or managed balancer, no single point of failure'),
+      // AD-158: a managed Load Balancer is already redundant (not a SPOF); one you run (Reverse Proxy) needs 2 replicas
+      check: {
+        kind: 'all',
+        of: [
+          { kind: 'via', from: CLIENT, to: 'app_server', through: ['load_balancer', 'reverse_proxy'] },
+          { kind: 'noFinding', code: 'SPOF', on: ['load_balancer', 'reverse_proxy', 'app_server', 'cache_redis', ...STORE] },
+        ],
+      },
     },
     {
       id: 'cheap',
@@ -321,7 +328,8 @@ export const F1_MISSION: Mission = {
         'Aguenta, mas à força: o banco serve todas as leituras com 3 partições e réplicas, e custa mais que o desenho com cache. Falha em "Lembrar o que é lido" e na Bolsa leve.',
         'It holds, by brute force: the database serves every read with 3 partitions and replicas, and costs more than the design with a cache. Misses "Remember what is read" and the Light purse.',
       ),
-      expected: { steps: ['client', 'store', 'door', 'hold'], bonuses: [] },
+      // AD-158: balanceador gerenciado, 10 App Servers e SQL com réplicas não têm ponto único: a estrela vale mesmo sem cache
+      expected: { steps: ['client', 'store', 'door', 'hold'], bonuses: ['no-spof'] },
     },
     {
       level: 'great',

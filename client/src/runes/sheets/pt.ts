@@ -112,6 +112,7 @@ export const SHEETS_PT: RuneSheets = {
       'Ele reparte o que recebe igualmente entre as setas que saem dele e cobra {readMs} por requisição, até {readCap} por segundo por réplica.',
       'Algoritmo não cria capacidade: round robin e least connections dão a mesma vazão. A diferença aparece quando uma instância fica lenta (Instância zumbi): com least connections ela recebe menos pedidos e o p99 sofre menos.',
       'Com o health check desligado, uma instância que cai continua recebendo 1/N do tráfego e vira erro, e as réplicas atrás dele param de somar disponibilidade no motor. Só as peças ligadas a ele perdem isso: o banco continua promovendo a réplica sozinho. Achado NO_LB: duas ou mais réplicas de app sem LB nem API Gateway.',
+      'É gerenciado: o provedor já o roda em várias zonas ({avail} de disponibilidade), então uma unidade no desenho não é SPOF e réplicas a mais não somam disponibilidade. Se você roda o balanceador (Reverse Proxy), aí precisa de 2 réplicas ou mais. No Ultimato o juiz ainda aponta SPOF num LB com 1 réplica.',
     ],
     terms: [{ term: 'Health check', def: 'Uma checagem periódica ("você está vivo?") que o balanceador faz em cada instância.' }],
   },

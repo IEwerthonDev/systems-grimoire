@@ -112,6 +112,7 @@ export const SHEETS_EN: RuneSheets = {
       "It splits what it receives evenly across its outgoing arrows and charges {readMs} per request, up to {readCap} per second per replica.",
       "The algorithm doesn't create capacity: round robin and least connections give the same throughput. The difference shows up when one instance turns slow (Zombie instance): with least connections it gets fewer requests and p99 suffers less.",
       "With the health check off, an instance that dies keeps receiving 1/N of the traffic as errors, and the replicas behind it stop adding availability in the engine. Only the pieces wired to it lose that: the database still promotes its replica on its own. NO_LB finding: two or more app replicas with no LB or API Gateway.",
+      "It's managed: the provider already runs it over several zones ({avail} availability), so one unit in the drawing is not a SPOF and extra replicas add no availability. If you run the balancer yourself (Reverse Proxy), then it needs 2 or more replicas. In the Ultimato the judge still flags a SPOF on an LB with 1 replica.",
     ],
     terms: [{ term: "Health check", def: "A periodic \"are you alive?\" the balancer asks each instance." }],
   },

@@ -661,3 +661,25 @@ describe('Mobile App: rede móvel tem RTT maior que desktop ou cabo', () => {
     expect(evaluateSimulation(from('client_mobile', 'v3')).readLatency).toEqual(evaluateSimulation(from('client_web', 'v3')).readLatency);
   });
 });
+
+describe('Load Balancer gerenciado não é ponto único de falha', () => {
+  function front(lbReplicas: number, engineRules?: 'v3'): ArchitectureGraph {
+    return {
+      nodes: [node('c', 'client_web'), node('lb', 'load_balancer', lbReplicas, lbHc()), node('app', 'app_server', 3), node('db', 'nosql_db', 1, nosql(2))],
+      edges: [edge('c', 'lb'), edge('lb', 'app'), edge('app', 'db')],
+      simulation: { ...sim(1000, 80), ...(engineRules ? { engineRules } : {}) },
+    };
+  }
+  it('o provedor já roda o balanceador em várias zonas: uma unidade no desenho não é SPOF, e réplicas não mudam a disponibilidade', () => {
+    expect(codes(front(1))).not.toContain('SPOF:lb');
+    expect(evaluateSimulation(front(1)).availability).toBe(evaluateSimulation(front(2)).availability);
+  });
+  it('o proxy que você roda sozinho continua sendo SPOF com 1 réplica', () => {
+    const g = front(1);
+    g.nodes = g.nodes.map((n) => (n.id === 'lb' ? node('lb', 'reverse_proxy', 1) : n));
+    expect(codes(g)).toContain('SPOF:lb');
+  });
+  it('o Ultimato (ruleset v3) mantém o SPOF antigo no balanceador (as ofertas leem os achados)', () => {
+    expect(codes(front(1, 'v3'))).toContain('SPOF:lb');
+  });
+});
