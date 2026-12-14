@@ -325,11 +325,14 @@ test.describe('canvas v2: cartão do nó e painel direito', () => {
     await expect(page.locator('[data-node-id="app"]')).toBeVisible();
   });
 
-  test('simulando, o cartão mostra Entrada, Saída, Sucesso e Latência legíveis a 68%', async ({ page }) => {
+  test('simulando, o cartão selecionado mostra Entrada, Saída, Sucesso e Latência legíveis a 68%', async ({ page }) => {
     await openMission(page);
     await seed(page);
     await page.getByTestId('sim-start').click();
     const metrics = page.getByTestId('node-metrics-app');
+    await expect(page.getByTestId('node-line-app')).toBeVisible();
+    await expect(metrics).toBeHidden();
+    await page.locator('[data-node-id="app"] .sdq-node__head').click();
     await expect(metrics).toBeVisible();
     await expect(metrics).toContainText('Entrada');
     await expect(metrics).toContainText('Latência');
@@ -339,5 +342,35 @@ test.describe('canvas v2: cartão do nó e painel direito', () => {
     });
     const px = await page.locator('[data-node-id="app"] .sdq-node__label').evaluate((el) => el.getBoundingClientRect().height);
     expect(px).toBeGreaterThanOrEqual(12);
+  });
+
+  test('na horda os cartões crescem menos que o vão de 160 px entre linhas: nenhum cobre o vizinho', async ({ page }) => {
+    await openMission(page);
+    for (const id of ['combat-intro-close', 'rune-unlock-close']) await page.getByTestId(id).click({ timeout: 2000 }).catch(() => undefined);
+    await page.evaluate(() => {
+      const bp = (window as unknown as { __BLUEPRINT__: { setGraph(g: unknown): void; getGraph(): { simulation: unknown } } }).__BLUEPRINT__;
+      const ids = ['c', 'lb', 'app', 'cache', 'db', 'q', 'w'];
+      const types = ['client_web', 'load_balancer', 'app_server', 'cache_redis', 'sql_db', 'message_queue', 'worker'];
+      const links = [['c', 'lb'], ['lb', 'app'], ['app', 'cache'], ['app', 'db'], ['app', 'q'], ['q', 'w']];
+      bp.setGraph({
+        nodes: ids.map((id, i) => ({ id, type: types[i], label: id, replicas: 1, position: { x: Math.floor(i / 4) * 240, y: (i % 4) * 160 } })),
+        edges: links.map(([from, to], i) => ({ id: `e${i}`, from, to, direction: 'forward' })),
+        simulation: bp.getGraph().simulation,
+      });
+    });
+    await page.getByTestId('sim-start').click();
+    await expect(page.locator('[data-node-id="app"] .sdq-node__hp')).toBeVisible();
+    const hits = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll<HTMLElement>('.sdq-node[data-node-id]')].map((n) => ({ id: n.dataset.nodeId!, r: n.getBoundingClientRect() }));
+      const out: string[] = [];
+      for (let i = 0; i < cards.length; i++)
+        for (let j = i + 1; j < cards.length; j++) {
+          const a = cards[i]!.r;
+          const b = cards[j]!.r;
+          if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(`${cards[i]!.id}×${cards[j]!.id}`);
+        }
+      return out;
+    });
+    expect(hits).toEqual([]);
   });
 });

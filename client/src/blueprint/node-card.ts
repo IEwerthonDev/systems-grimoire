@@ -386,6 +386,11 @@ function injectNodeCardStyles(): void {
     .sdq-node__lat[hidden] { display: none; }
     .sdq-node__line[data-tone="hot"] { color: var(--g-hot); }
     .sdq-node__line[data-tone="warn"] { color: var(--g-warn); }
+    /* Horde on: a card keeps one line of numbers so it grows less than the room its tags leave (cards never pile up);
+       the four figures and the why open on the selected card, which sits above its neighbours. */
+    .sdq-node:not(.sdq-node--selected) .sdq-node__metrics,
+    .sdq-node:not(.sdq-node--selected) .sdq-node__load-reason { display: none; }
+    .sdq-node:not(.sdq-node--selected) .sdq-node__line:not([hidden]) { display: flex; flex-wrap: wrap; }
     /* Portrait touch: the flow runs top to bottom, so the ports sit on top and bottom. */
     .sdq-blueprint--v .sdq-node .sdq-node__handle--in { left: 50%; right: auto; top: -14px; transform: translateX(-50%) rotate(45deg); }
     .sdq-blueprint--v .sdq-node .sdq-node__handle--out { left: 50%; right: auto; top: auto; bottom: -14px; transform: translateX(-50%) rotate(45deg); }
