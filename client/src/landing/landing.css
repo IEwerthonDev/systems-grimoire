@@ -23,6 +23,15 @@
 :root:is([data-palette='parchment'], [data-palette='sepia'], [data-palette='willow'], [data-palette='snowfall'], [data-palette='ink']) #landing {
   --g-void: var(--g-abyss);
 }
+/* No celular o <picture> mostra o selo (selo.svg, traço claro para fundo escuro): nas claras ele ganha um disco
+   da tinta da paleta (--g-parchment é a tinta escura nas claras), senão some no papel. */
+@media (max-width: 640px) {
+  :root:is([data-palette='parchment'], [data-palette='sepia'], [data-palette='willow'], [data-palette='snowfall'], [data-palette='ink']) #landing .lp-brand picture {
+    display: block;
+    border-radius: 50%;
+    background: var(--g-parchment);
+  }
+}
 :where(#landing *, #landing *::before, #landing *::after) {
   box-sizing: border-box;
   margin: 0;
