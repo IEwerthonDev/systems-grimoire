@@ -83,6 +83,6 @@ describe('goal celebration (M-14)', () => {
     const spy = vi.spyOn(sound, 'playSound');
     localStorage.setItem('sdq-user-preferences', JSON.stringify({ soundEnabled: false }));
     gameSounds.playGameSound('goal');
-    expect(spy).toHaveBeenCalledWith('goal', { enabled: false });
+    expect(spy).toHaveBeenCalledWith('goal', { enabled: false, volume: 0.6 });
   });
 });
