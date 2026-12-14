@@ -1,16 +1,24 @@
 import { copy, type CopyKey, type LandingLocale } from './copy';
 import { clearOfText } from './stage-fit';
-import { evaluateStage, rpsToSlider, sliderToRps, STAGE_EDGES, STAGE_MAX_RPS, STAGE_MIN_RPS, type StageState } from './stage-graph';
+import { rpsToSlider, sliderToRps, STAGE_EDGES, STAGE_MAX_RPS, STAGE_MIN_RPS, type StageState } from './stage-graph';
+
+type StageEngine = typeof import('./stage-engine');
 
 /**
  * O palco do hero: o grafo do tutorial com os números do motor real (`evaluateStage`) e a horda
  * (requisições subindo até o nó Web). Um único requestAnimationFrame, pausado fora da tela,
  * com a aba oculta e com `prefers-reduced-motion`.
+ *
+ * O motor chega por import dinâmico (AD-160): o palco fica invisível (`data-stage` sem `ready`) até
+ * a primeira conta, então ninguém vê nó sem número; o slider mexido antes disso vale quando ele chega.
  */
 export interface HordeStage {
+  /** Resolve quando o motor chegou e o palco mostra os números dele. */
+  readonly ready: Promise<void>;
   setLocale(locale: LandingLocale): void;
   setRps(rps: number): void;
-  getState(): StageState;
+  /** `null` até o motor chegar. */
+  getState(): StageState | null;
   relayout(): void;
   destroy(): void;
 }
@@ -71,7 +79,12 @@ export function mountHordeStage(root: HTMLElement, options: HordeStageOptions): 
   const motionQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   const isStill = (): boolean => options.still === true || motionQuery?.matches === true;
 
-  let state = evaluateStage(sliderToRps(Number(slider.value)));
+  let engine: StageEngine | null = null;
+  let state: StageState | null = null;
+  let destroyed = false;
+  const evaluate = (rps: number): void => {
+    if (engine) state = engine.evaluateStage(rps);
+  };
   let tall = false;
   let geom = { s: 1, tx: 0, ty: 0 };
   let edges: Array<{ to: string; p: Pt[]; path: SVGPathElement; label: SVGTextElement; packets: Array<{ c: SVGCircleElement; t: number }> }> = [];
@@ -85,7 +98,7 @@ export function mountHordeStage(root: HTMLElement, options: HordeStageOptions): 
     return { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
   };
   const toField = (p: Pt): Pt => ({ x: geom.tx + p.x * geom.s, y: geom.ty + p.y * geom.s });
-  const load = (): number => Math.min(1, Math.log(state.rps / STAGE_MIN_RPS) / Math.log(STAGE_MAX_RPS / STAGE_MIN_RPS));
+  const load = (): number => Math.min(1, Math.log((state?.rps ?? sliderToRps(Number(slider.value))) / STAGE_MIN_RPS) / Math.log(STAGE_MAX_RPS / STAGE_MIN_RPS));
   const nodeName = (id: string): string =>
     id === 'mq' ? copy(locale, 'stage.queue') : id === 'lb' ? 'Load Balancer' : id === 'app' ? 'App Server' : id === 'db' ? copy(locale, 'stage.db') : id === 'redis' ? 'Cache' : 'Web';
 
@@ -204,7 +217,7 @@ export function mountHordeStage(root: HTMLElement, options: HordeStageOptions): 
   }
 
   function drawCracks(): void {
-    if (!crackGroup) return;
+    if (!crackGroup || !state) return;
     crackGroup.replaceChildren();
     for (const id of CRACKABLE) {
       const n = state.nodes[id];
@@ -233,12 +246,14 @@ export function mountHordeStage(root: HTMLElement, options: HordeStageOptions): 
   }
 
   function render(): void {
+    const cur = state;
+    if (!cur) return;
     const f = nf();
-    const rpsText = `${f.format(state.rps)} RPS`;
+    const rpsText = `${f.format(cur.rps)} RPS`;
     out.textContent = rpsText;
     slider.setAttribute('aria-valuetext', rpsText);
     for (const id of ['lb', 'app', 'redis', 'db', 'mq']) {
-      const s = state.nodes[id]!;
+      const s = cur.nodes[id]!;
       const el = nodeEl(id);
       el.dataset.state = s.level;
       el.dataset.over = String(s.utilPct > 100);
@@ -251,18 +266,18 @@ export function mountHordeStage(root: HTMLElement, options: HordeStageOptions): 
       if (flag) flag.hidden = s.level !== 'hot';
     }
     edges.forEach((e, i) => {
-      e.label.textContent = `${f.format(state.edgeRps[STAGE_EDGES[i]!.id] ?? 0)}/s`;
-      e.path.dataset.hot = String(state.nodes[e.to]?.level === 'hot');
+      e.label.textContent = `${f.format(cur.edgeRps[STAGE_EDGES[i]!.id] ?? 0)}/s`;
+      e.path.dataset.hot = String(cur.nodes[e.to]?.level === 'hot');
     });
     msg.replaceChildren();
-    const b = state.bottleneck;
+    const b = cur.bottleneck;
     if (b) {
       msg.dataset.ok = 'false';
       const key = REASON[b.id];
-      const reason = key ? copy(locale, key, { u: f.format(state.nodes[b.id]!.utilPct) }) : '';
+      const reason = key ? copy(locale, key, { u: f.format(cur.nodes[b.id]!.utilPct) }) : '';
       const strong = document.createElement('b');
       strong.textContent = copy(locale, 'stage.bottleneck', { node: nodeName(b.id) });
-      const others = state.hot.filter((id) => id !== b.id).map(nodeName);
+      const others = cur.hot.filter((id) => id !== b.id).map(nodeName);
       const tail = others.length ? copy(locale, 'stage.also', { nodes: others.join(', ') }) : copy(locale, 'stage.drag');
       msg.append(strong, document.createTextNode(`: ${reason}. ${tail}`));
     } else {
@@ -307,7 +322,7 @@ export function mountHordeStage(root: HTMLElement, options: HordeStageOptions): 
       g.c.setAttribute('r', String(g.r));
       g.c.setAttribute('opacity', visible ? (Math.min(1, t * 3) * (0.35 + 0.65 * t)).toFixed(2) : '0');
     });
-    const hotApp = state.nodes.app?.level === 'hot';
+    const hotApp = state?.nodes.app?.level === 'hot';
     const app = box('app');
     const appC = toField({ x: app.x + app.w / 2, y: app.y + app.h });
     for (const s of sheds) {
@@ -354,7 +369,7 @@ export function mountHordeStage(root: HTMLElement, options: HordeStageOptions): 
     if (pending) return;
     const run = (): void => {
       pending = 0;
-      state = evaluateStage(sliderToRps(Number(slider.value)));
+      evaluate(sliderToRps(Number(slider.value)));
       render();
     };
     if (typeof requestAnimationFrame === 'function') pending = requestAnimationFrame(run);
@@ -394,17 +409,26 @@ export function mountHordeStage(root: HTMLElement, options: HordeStageOptions): 
   motionQuery?.addEventListener?.('change', onMotion);
 
   layout();
-  root.dataset.stage = 'ready';
   schedule();
 
+  const ready = import('./stage-engine').then((m) => {
+    if (destroyed) return;
+    engine = m;
+    evaluate(sliderToRps(Number(slider.value)));
+    render();
+    root.dataset.stage = 'ready';
+  });
+
   return {
+    ready,
     setLocale(next) {
       locale = next;
       render();
     },
     setRps(rps) {
       slider.value = String(rpsToSlider(rps));
-      state = evaluateStage(rps);
+      if (!engine) return;
+      evaluate(rps);
       render();
     },
     getState: () => state,
@@ -413,6 +437,7 @@ export function mountHordeStage(root: HTMLElement, options: HordeStageOptions): 
       schedule();
     },
     destroy() {
+      destroyed = true;
       if (raf) cancelAnimationFrame(raf);
       if (pending) cancelAnimationFrame(pending);
       slider.removeEventListener('input', onInput);

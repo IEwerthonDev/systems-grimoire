@@ -16,8 +16,11 @@ describe('landing v2 (LANDING-V2 §3–§10)', () => {
     host.remove();
   });
 
-  const mount = async (extra: Partial<Parameters<typeof mountLanding>[1]> = {}): Promise<Landing> =>
-    (landing = await mountLanding(host, { locale: 'pt-BR', onPlay: vi.fn(), still: true, ...extra }));
+  const mount = async (extra: Partial<Parameters<typeof mountLanding>[1]> = {}): Promise<Landing> => {
+    landing = await mountLanding(host, { locale: 'pt-BR', onPlay: vi.fn(), still: true, ...extra });
+    await landing.stage().ready;
+    return landing;
+  };
 
   it('one h1 with the 3-second sentence, the approved logo and both actions', async () => {
     await mount();

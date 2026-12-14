@@ -19,6 +19,7 @@ Próxima AD: AD-160. Registre aqui (uma linha) e, se precisar de prosa, numa se�
 - AD-042 — A chave de IA do jogador fica no browser e vai direto ao provedor; o prompt do mentor mora em `libs/shared` (`libs/shared/src/mentor`).
 - AD-044 — Rota que responde 500/503 por falha de KV/auth loga uma linha JSON (`route`, `errorName`, `errorMessage`) e nada mais; 4xx não loga (`server/src/observability/route-error-log.test.ts`).
 - AD-061 — `/` é a landing pré-renderizada; JS de entrada ≤ 35 KB gzip; o jogo entra por `import()` em `/play` (`scripts/check-landing-budget.mjs` no CI; rotas em `client/src/routing/routes.test.ts`; fatos em `client/src/landing/facts.test.ts`).
+- AD-160 — O motor também sai do chunk de entrada da landing: o palco (`landing/horde-stage.ts`) carrega `landing/stage-engine.ts` (motor + normalizador) por `import()`, o `index.html` pede o chunk dele e as dependências em `modulepreload` (baixam junto da entrada) e o palco só fica visível (`data-stage='ready'`) depois da primeira conta do motor; slider mexido antes vale quando ele chega. Antes, cada regra nova do motor (AD-155 a 159: +934 B) comia a folga da entrada; agora entrada 15,6 KB gzip, motor fora do orçamento. Imposto pelo fecho de imports estáticos do `main.ts` (sem `libs/shared/src/simulation/`, `normalize-graph` nem o barrel) (`client/src/landing/landing-entry.lint.test.ts`, `scripts/check-landing-budget.mjs`).
 - AD-090 — Telemetria custom desligada (`VITE_ANALYTICS_CUSTOM_EVENTS`) até decisão do autor; `track()` tira dados pessoais.
 
 ## Motor de simulação

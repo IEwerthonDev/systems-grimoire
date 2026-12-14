@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateSimulation } from '@sdq/shared/simulation/evaluate-simulation';
 import { evaluateSimulationWith } from '@sdq/shared/simulation/evaluate-core';
-import { evaluateStage, rpsToSlider, sliderToRps, stageGraph, STAGE_MAX_RPS, STAGE_MIN_RPS } from './stage-graph';
+import { evaluateStage, stageGraph } from './stage-engine';
+import { rpsToSlider, sliderToRps, STAGE_MAX_RPS, STAGE_MIN_RPS } from './stage-graph';
 
 describe('landing stage runs the real engine on the tutorial graph', () => {
   it('o núcleo sem caos nem escritas duplicadas dá os mesmos números do motor inteiro (AD-061)', () => {

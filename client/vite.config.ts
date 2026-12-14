@@ -149,6 +149,39 @@ function criticalCss(): Plugin {
   };
 }
 
+/**
+ * O motor do palco da landing é import dinâmico (AD-160, fora do orçamento da entrada): o
+ * `modulepreload` no HTML faz o chunk dele (e o que ele importa) baixar junto do chunk de entrada.
+ */
+function stageEnginePreload(): Plugin {
+  return {
+    name: 'stage-engine-preload',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        if (!ctx.bundle || !html.includes('class="lp-hero"')) return html;
+        const chunks = Object.values(ctx.bundle).filter((c) => c.type === 'chunk');
+        const engine = chunks.find((c) => c.facadeModuleId?.endsWith(path.join('src', 'landing', 'stage-engine.ts')));
+        if (!engine) return html;
+        const files = new Set<string>();
+        const visit = (name: string): void => {
+          const chunk = ctx.bundle![name];
+          if (!chunk || chunk.type !== 'chunk' || files.has(name)) return;
+          files.add(name);
+          chunk.imports.forEach(visit);
+        };
+        visit(engine.fileName);
+        const links = [...files]
+          .filter((f) => !html.includes(`/${f}"`))
+          .map((f) => `<link rel="modulepreload" crossorigin href="/${f}">`)
+          .join('');
+        return html.replace('</head>', `${links}</head>`);
+      },
+    },
+  };
+}
+
 /** Escreve no chunk de entrada a lista de arquivos do jogo, pra o hover no CTA pôr `modulepreload` neles. */
 function gamePreload(): Plugin {
   return {
@@ -199,7 +232,7 @@ export default defineConfig(({ mode }) => ({
       },
     },
   },
-  plugins: [nxViteTsPaths(), prerenderPages(), prerenderRunes(), prerenderLanding(loadEnv(mode, root, 'VITE_').VITE_ULTIMATUM_ENABLED === 'true'), gamePreload(), criticalCss()],
+  plugins: [nxViteTsPaths(), prerenderPages(), prerenderRunes(), prerenderLanding(loadEnv(mode, root, 'VITE_').VITE_ULTIMATUM_ENABLED === 'true'), gamePreload(), stageEnginePreload(), criticalCss()],
   build: {
     outDir: '../dist/client',
     emptyOutDir: true,
