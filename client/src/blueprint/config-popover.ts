@@ -58,8 +58,8 @@ export interface ConfigPopoverCallbacks {
   onClose(): void;
   onNotesChange(id: string, notes: string): void;
   onConfigChange(id: string, config: ComponentConfig): void;
-  /** Workload the derived readouts use (working set of the cache hit rate); engine defaults when absent. */
-  getWorkload?(): CacheWorkload | undefined;
+  /** Workload the derived readouts of this node use (working set and invalidations of the cache hit rate); engine defaults when absent. */
+  getWorkload?(nodeId: string): CacheWorkload | undefined;
   /** The gateway's own circuit breaker and idempotency do nothing here (Ultimatum, AD-139, AD-142): their switches show disabled. */
   isUltimatumOptionsInert?(): boolean;
 }
@@ -1237,7 +1237,7 @@ export function mountConfigPopover(
         currentNode = { ...node, config };
         callbacks.onConfigChange(node.id, config);
       },
-      callbacks.getWorkload?.(),
+      callbacks.getWorkload?.(node.id),
       callbacks.isUltimatumOptionsInert?.() === true,
     );
 

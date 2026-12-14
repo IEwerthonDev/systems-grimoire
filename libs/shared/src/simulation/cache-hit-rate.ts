@@ -14,6 +14,11 @@ const KB_PER_GB = 1_000_000;
 export interface CacheWorkload {
   workingSetKeys?: number;
   avgObjectKb?: number;
+  /**
+   * Writes that delete one of this cache's entries per read (AD-156): updates of keys the reads use ÷ reads. Zero for
+   * a write-through cache, which updates the entry in place.
+   */
+  invalidationsPerRead?: number;
 }
 
 export interface CacheHitRate {
@@ -25,7 +30,9 @@ export interface CacheHitRate {
   coverage: number;
   /** Share of those reads that find the entry still fresh: TTL ÷ (TTL + refresh). */
   freshness: number;
-  /** coverage × freshness, 0–1. */
+  /** Share of those reads that find the entry not deleted by a write since it was filled: 1 ÷ (1 + invalidations per read). */
+  survival: number;
+  /** coverage × freshness × survival, 0–1. */
   hitRate: number;
 }
 
@@ -47,13 +54,22 @@ export function ttlFreshness(ttlSeconds: number): number {
   return ttl / (ttl + TTL_REFRESH_SECONDS);
 }
 
+/**
+ * A write to a cached key deletes the entry (cache-aside) and the next read of it misses and fills it again. With
+ * updates arriving at x times the reads of a key, a read is the first after a delete with chance x ÷ (1 + x).
+ */
+export function invalidationSurvival(invalidationsPerRead: number): number {
+  return 1 / (1 + Math.max(0, invalidationsPerRead));
+}
+
 export function cacheHitRate(cache: { maxMemoryGb: number; ttlSeconds?: number }, workload: CacheWorkload = {}): CacheHitRate {
   const objectKb = workload.avgObjectKb != null && workload.avgObjectKb > 0 ? workload.avgObjectKb : DEFAULT_OBJECT_KB;
   const workingSetKeys = Math.max(1, Math.round(workload.workingSetKeys != null && workload.workingSetKeys > 0 ? workload.workingSetKeys : DEFAULT_WORKING_SET_KEYS));
   const cachedKeys = Math.min(workingSetKeys, Math.floor((Math.max(0, cache.maxMemoryGb) * KB_PER_GB) / objectKb));
   const coverage = zipfCoverage(cachedKeys, workingSetKeys);
   const freshness = ttlFreshness(cache.ttlSeconds ?? DEFAULT_CACHE_TTL_SECONDS);
-  return { cachedKeys, workingSetKeys, coverage, freshness, hitRate: clamp01(coverage * freshness) };
+  const survival = invalidationSurvival(workload.invalidationsPerRead ?? 0);
+  return { cachedKeys, workingSetKeys, coverage, freshness, survival, hitRate: clamp01(coverage * freshness * survival) };
 }
 
 /** An edge cache holds whatever is cacheable; its hit rate is how long entries stay fresh. */

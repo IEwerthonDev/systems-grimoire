@@ -49,6 +49,7 @@ export type {
 } from './schema/architecture-graph';
 export {
   BASE_RPS,
+  cacheWorkloadFor,
   DEFAULT_SIMULATION,
   SANDBOX_PROBLEM_ID,
   defaultConfigForType,

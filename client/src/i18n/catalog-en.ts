@@ -553,6 +553,7 @@ export type UiStringKey =
   | 'workload.targetAvailability'
   | 'workload.growthFactor'
   | 'workload.dailyDataGb'
+  | 'workload.updatePct'
   | 'mentor.title'
   | 'mentor.fab'
   | 'mentor.collapse'
@@ -1179,6 +1180,7 @@ export const CATALOG_EN: UiCatalog = {
   'workload.targetAvailability': 'Target availability %',
   'workload.growthFactor': 'Growth factor',
   'workload.dailyDataGb': 'Daily data (GB)',
+  'workload.updatePct': 'Writes that change read keys (%)',
   'mentor.title': 'AI Mentor',
   'mentor.fab': 'Mentor',
   'mentor.collapse': 'Minimize mentor',

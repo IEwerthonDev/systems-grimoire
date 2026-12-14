@@ -601,3 +601,33 @@ describe('Auth Service: JWT valida local, sessão no servidor consulta a cada re
     expect(jwt.readLatency).toEqual(session.readLatency);
   });
 });
+
+describe('Cache: escrita numa chave guardada invalida (ou atualiza) a entrada', () => {
+  function shop(readRatio: number, updatePct?: number, opts: { writeThrough?: boolean; engineRules?: 'v3' } = {}): ArchitectureGraph {
+    return {
+      nodes: [node('c', 'client_web'), node('app', 'app_server', 8), node('cache', 'cache_redis', 2), node('db', 'nosql_db', 1, nosql(8))],
+      edges: opts.writeThrough ? [edge('c', 'app'), edge('app', 'cache'), edge('cache', 'db')] : [edge('c', 'app'), edge('app', 'cache'), edge('app', 'db')],
+      simulation: { ...sim(8000, readRatio), ...(updatePct != null ? { updatePct } : {}), ...(opts.engineRules ? { engineRules: opts.engineRules } : {}) },
+    };
+  }
+  const hitOf = (g: ArchitectureGraph) => (normalizeGraph(g).nodes.find((n) => n.id === 'cache')!.config as { hitRate: number }).hitRate;
+  it('cache-aside: cada escrita que altera uma chave lida apaga a entrada e a próxima leitura erra; o banco recebe mais leituras', () => {
+    const base = hitOf(shop(90));
+    // 800 escritas/s, todas alterando chaves lidas, contra 7.200 leituras/s: 1 invalidação a cada 9 leituras → acerto × 9/10
+    expect(hitOf(shop(90, 100))).toBeCloseTo(base * 0.9, 0);
+    expect(evaluateSimulation(shop(90, 100)).edgeRps['app-db']).toBeGreaterThan(evaluateSimulation(shop(90)).edgeRps['app-db']!);
+  });
+  it('mais escrita = menos acerto: com tantas escritas quanto leituras o acerto cai à metade', () => {
+    expect(hitOf(shop(50, 100))).toBeCloseTo(hitOf(shop(50)) / 2, 0);
+    expect(hitOf(shop(50, 100))).toBeLessThan(hitOf(shop(90, 100)));
+  });
+  it('escrita que só cria registro novo (padrão) não toca chave guardada: o acerto não muda', () => {
+    expect(hitOf(shop(50, 0))).toBe(hitOf(shop(50)));
+  });
+  it('write-through atualiza a entrada no lugar em vez de apagar: o acerto não cai', () => {
+    expect(hitOf(shop(50, 100, { writeThrough: true }))).toBe(hitOf(shop(50, 0, { writeThrough: true })));
+  });
+  it('o Ultimato (ruleset v3) ignora a invalidação', () => {
+    expect(hitOf(shop(50, 100, { engineRules: 'v3' }))).toBe(hitOf(shop(50, 0, { engineRules: 'v3' })));
+  });
+});

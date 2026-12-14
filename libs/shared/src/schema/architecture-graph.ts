@@ -272,6 +272,11 @@ export interface SimulationSettings {
   dailyDataGb?: number;
   /** Distinct keys the reads touch (N of the cache hit-rate law); default 100 million. */
   workingSetKeys?: number;
+  /**
+   * Percent of the writes (0–100) that change a key the reads already use (an update, not a new record). In a
+   * cache-aside cache each one deletes the entry and the next read misses (AD-156). Default 0: writes only add records.
+   */
+  updatePct?: number;
   /** Fraction of the ingress (0–1) that is excess traffic from abusive keys; 429s on it stay out of the SLI. */
   excessShare?: number;
   /** Fan-out: each message on a connection between these types becomes `factor` messages. */

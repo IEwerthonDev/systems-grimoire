@@ -729,6 +729,8 @@ export function normalizeSimulation(
   if (dailyDataGb != null) result.dailyDataGb = dailyDataGb;
   const workingSetKeys = optionalPositive(simulation?.workingSetKeys, 1_000_000_000_000);
   if (workingSetKeys != null && workingSetKeys >= 1) result.workingSetKeys = Math.round(workingSetKeys);
+  const updatePct = optionalPositive(simulation?.updatePct, 100);
+  if (updatePct != null && updatePct > 0) result.updatePct = updatePct;
   const excessShare = optionalPositive(simulation?.excessShare, 0.99);
   if (excessShare != null && excessShare > 0) result.excessShare = excessShare;
   const fanOut = normalizeFanOut(simulation?.fanOut);
@@ -757,12 +759,41 @@ export function blindLoadBalancerTargets(graph: ArchitectureGraph): Set<string> 
   return new Set(graph.edges.filter((e) => blind.includes(e.from)).map((e) => e.to));
 }
 
+/**
+ * A cache that writes through to a store (it fronts a store that takes writes and nobody feeding it writes that store
+ * directly): writes update its entries in place instead of deleting them.
+ */
+function cacheWritesThrough(graph: ArchitectureGraph, cacheId: string): boolean {
+  const takesWrites = (id: string) => {
+    const n = graph.nodes.find((x) => x.id === id);
+    if (n?.type !== 'sql_db' && n?.type !== 'nosql_db') return false;
+    const c = n.config as { accessPattern?: string; topologyRole?: string } | undefined;
+    return c?.accessPattern !== 'read' && c?.topologyRole !== 'replica';
+  };
+  const feeders = graph.edges.filter((e) => e.to === cacheId).map((e) => e.from);
+  return graph.edges.some((e) => e.from === cacheId && takesWrites(e.to) && !feeders.some((f) => graph.edges.some((fe) => fe.from === f && fe.to === e.to)));
+}
+
+/**
+ * The workload one cache sees (AD-156): updates of keys the reads use delete its entries, unless it writes through.
+ * The Ultimato ruleset v3 knows no invalidation.
+ */
+export function cacheWorkloadFor(graph: ArchitectureGraph, nodeId: string): CacheWorkload {
+  const simulation = normalizeSimulation(graph.simulation);
+  const workload: CacheWorkload = { workingSetKeys: simulation.workingSetKeys, avgObjectKb: simulation.avgObjectKb };
+  const node = graph.nodes.find((n) => n.id === nodeId);
+  const updates = (simulation.updatePct ?? 0) / 100;
+  if (node?.type !== 'cache_redis' || updates <= 0 || simulation.engineRules === 'v3' || cacheWritesThrough(graph, nodeId)) return workload;
+  const { readRps, writeRps } = resolveWorkload(simulation);
+  return { ...workload, invalidationsPerRead: readRps > 0 ? (updates * writeRps) / readRps : 0 };
+}
+
 /** Fill defaults for legacy graphs missing replicas / simulation / notes. */
 export function normalizeGraph(graph: ArchitectureGraph): ArchitectureGraph {
   const simulation = normalizeSimulation(graph.simulation);
   const workload: CacheWorkload = { workingSetKeys: simulation.workingSetKeys, avgObjectKb: simulation.avgObjectKb };
   return {
-    nodes: graph.nodes.map((node) => normalizeNode(node, workload)),
+    nodes: graph.nodes.map((node) => normalizeNode(node, node.type === 'cache_redis' ? cacheWorkloadFor(graph, node.id) : workload)),
     edges: graph.edges.map(normalizeEdge),
     simulation,
   };

@@ -356,6 +356,7 @@ export const SHEETS_PT: RuneSheets = {
       'O acerto é calculado: ln(K) ÷ ln(N) × TTL ÷ (TTL + {ttlRefresh}), onde K é quantas chaves cabem na memória e N quantas chaves a carga toca ({defaultKeys} de 1 KB por padrão). 1 GB dá {hit1}, 4 GB {hit4}, 8 GB {hit8} e 64 GB {hit64}.',
       'Cada nó faz {readCap} operações por segundo em {readMs}. Réplicas somam vazão e sobrevivem à perda de um nó, mas não somam memória. Cache fora do ar vira miss, nunca erro: a leitura vai ao banco.',
       'Cache ao lado (app → cache e app → banco) só desvia leituras; cache em série (app → cache → banco) repassa as escritas ao banco (write-through). Com 1 réplica é SPOF nos achados. Segura Chave quente, Índice esquecido, Tempestade de eviction e Nó de cache perdido (com 2+ réplicas).',
+      'Escrita que altera uma chave já guardada (campo da carga "Escritas que alteram chaves lidas", 0 % por padrão: escrita só cria registro novo) apaga a entrada no cache ao lado, e a próxima leitura dela erra: com x alterações por leitura, o acerto vezes 1 ÷ (1 + x). Tantas alterações quanto leituras cortam o acerto pela metade. O cache em série atualiza a entrada no lugar (write-through) e não perde acerto, mas toda escrita passa por ele. No Ultimato não há invalidação.',
     ],
     terms: [
       { glossary: 'hit-rate' },

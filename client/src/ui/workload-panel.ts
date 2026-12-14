@@ -35,7 +35,8 @@ type FieldKey =
   | 'bandwidthMbps'
   | 'targetAvailability'
   | 'growthFactor'
-  | 'dailyDataGb';
+  | 'dailyDataGb'
+  | 'updatePct';
 
 const FIELDS: { key: FieldKey; labelKey: string; min: number; max: number; step: number }[] = [
   { key: 'rps', labelKey: 'workload.rps', min: 0, max: MAX_INGRESS_RPS, step: 100 },
@@ -49,6 +50,7 @@ const FIELDS: { key: FieldKey; labelKey: string; min: number; max: number; step:
   { key: 'targetAvailability', labelKey: 'workload.targetAvailability', min: 90, max: 100, step: 0.1 },
   { key: 'growthFactor', labelKey: 'workload.growthFactor', min: 1, max: 1000, step: 1 },
   { key: 'dailyDataGb', labelKey: 'workload.dailyDataGb', min: 0, max: 1_000_000, step: 1 },
+  { key: 'updatePct', labelKey: 'workload.updatePct', min: 0, max: 100, step: 5 },
 ];
 
 function injectStyles(): void {

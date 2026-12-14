@@ -304,6 +304,7 @@ export const CATALOG_PT_BR: UiCatalog = {
   'workload.targetAvailability': 'Disponibilidade alvo %',
   'workload.growthFactor': 'Fator de crescimento',
   'workload.dailyDataGb': 'Dados diários (GB)',
+  'workload.updatePct': 'Escritas que alteram chaves lidas (%)',
   'mentor.title': 'Mentor IA',
   'mentor.fab': 'Mentor',
   'mentor.collapse': 'Minimizar mentor',

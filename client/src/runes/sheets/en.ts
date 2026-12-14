@@ -356,6 +356,7 @@ export const SHEETS_EN: RuneSheets = {
       "The hit rate is computed: ln(K) ÷ ln(N) × TTL ÷ (TTL + {ttlRefresh}), where K is how many keys fit in memory and N how many keys the load touches ({defaultKeys} of 1 KB by default). 1 GB gives {hit1}, 4 GB {hit4}, 8 GB {hit8} and 64 GB {hit64}.",
       "Each node does {readCap} operations per second in {readMs}. Replicas add throughput and survive losing a node, but don't add memory. A cache that's down becomes a miss, never an error: the read goes to the database.",
       "A cache on the side (app → cache and app → database) only diverts reads; a cache in series (app → cache → database) passes writes on to the database (write-through). With 1 replica it's a SPOF in the findings. It holds back Hot key, Missing index, Eviction storm and Cache node lost (with 2+ replicas).",
+      "A write that changes a key already cached (the load field \"Writes that change read keys\", 0% by default: writes only add new records) deletes the entry in a cache on the side, and the next read of it misses: with x changes per read, the hit rate times 1 ÷ (1 + x). As many changes as reads cut the hit rate in half. A cache in series updates the entry in place (write-through) and loses no hits, but every write goes through it. The Ultimato has no invalidation.",
     ],
     terms: [
       { glossary: 'hit-rate' },

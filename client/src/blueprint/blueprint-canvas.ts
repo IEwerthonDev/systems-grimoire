@@ -2,6 +2,7 @@ import { CANVAS_BEFORE_FIT_EVENT, CANVAS_VIEW_EVENT } from './canvas-events';
 import {
   assessConnectionPair,
   applySimulationChange,
+  cacheWorkloadFor,
   DEFAULT_SIMULATION,
   evaluateSimulation,
   withoutGatewayBreaker,
@@ -416,7 +417,7 @@ export function mountBlueprintCanvas(host: HTMLElement): BlueprintCanvas {
     onConfigChange: (id, config) => {
       updateNode(id, (n) => ({ ...n, config }));
     },
-    getWorkload: () => ({ workingSetKeys: graph.simulation?.workingSetKeys, avgObjectKb: graph.simulation?.avgObjectKb }),
+    getWorkload: (nodeId) => cacheWorkloadFor(graph, nodeId),
   });
 
   const intentPopover = mountConnectionIntentPopover(document.body, {

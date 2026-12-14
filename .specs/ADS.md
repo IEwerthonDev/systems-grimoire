@@ -1,7 +1,7 @@
 # Systems Grimoire — decisões ativas (ADs)
 
 Cada AD ativa é uma restrição. Uma linha por AD: a regra e onde ela é imposta. O texto completo de cada uma (e o porquê) está em [`history/STATE-ate-AD-127.md`](history/STATE-ate-AD-127.md); comentários de código que citam "STATE" apontam para lá.
-Próxima AD: AD-156. Registre aqui (uma linha) e, se precisar de prosa, numa seção `### AD-NNN` em [`STATE.md`](STATE.md).
+Próxima AD: AD-157. Registre aqui (uma linha) e, se precisar de prosa, numa seção `### AD-NNN` em [`STATE.md`](STATE.md).
 
 ## Arquitetura e processo
 
@@ -128,6 +128,7 @@ Próxima AD: AD-156. Registre aqui (uma linha) e, se precisar de prosa, numa se�
 - AD-153 — Serverless escala sozinho até o limite de concorrência da conta (`SERVERLESS_CONCURRENCY_LIMIT` = 1.000 execuções ao mesmo tempo): capacidade = limite ÷ tempo de serviço (50 mil leituras ou 40 mil escritas/s), as réplicas do desenho não mudam capacidade nem disponibilidade; acima do limite a plataforma recusa o excesso (429) e o motivo é `serverless-concurrency` (réplica não resolve). Sem cold start em regime constante (instâncias aquecidas); a maldição Partida a frio segue no Ultimato. Ruleset `v3` mantém 10 mil/s por réplica (`legacyServerless` com `engineRules: 'v3'`).
 - AD-154 — Achado `SPOF` também para as peças que você roda sozinho e que o motor já conta como cópia única (99,5 % por instância): Microservice, Auth Service, WebSocket Gateway e Reverse Proxy com 1 réplica e nenhum par do mesmo tipo. Antes a disponibilidade caía sem o juiz avisar. Golden sem mudança; ruleset `v3` do Ultimato mantém a lista antiga (as ofertas leem os achados) (`simulation/runes-audit.test.ts`).
 - AD-155 — Auth Service com JWT × sessão: com `sessionStore: 'jwt'` o gateway/app confere a assinatura e só login e renovação chamam o auth — `jwtAuthShare(ttl)` = `AUTH_LOGIN_SHARE` (0,5 %) + `AUTH_SECONDS_BETWEEN_REQUESTS` (10 s) ÷ validade (1 h → 0,78 %; 60 s → 17 %); com sessão no servidor (`redis`/`sticky`) toda requisição consulta. Auth chamado de lado (por gateway ou serviço) recebe só essa fatia na aresta, como leitura, e quem não precisa dele não paga salto nem queda; o gateway confere com o auth e encaminha aos outros alvos em vez de dividir entre eles. Auth desenhado em série passa tudo adiante e só a fatia pesa nele (como o DNS da AD-152); fora do ar, com JWT, só login/renovação falham. MFA não muda números. `blendedCapacity` deixa de dar NaN para nó caído que só recebe leitura ou só escrita. Ruleset `v3` mantém o auth como serviço comum (`authChecks` desligado) (`simulation/runes-audit.test.ts`).
+- AD-156 — Escrita invalida cache: carga ganha `updatePct` (0–100, padrão 0 = escrita só cria registro novo; campo "Escritas que alteram chaves lidas (%)" no painel de carga). No cache ao lado (cache-aside) cada alteração de chave lida apaga a entrada e a próxima leitura erra: acerto × `1 ÷ (1 + x)`, x = `updatePct` × escritas ÷ leituras (tantas alterações quanto leituras = metade). Cache em série (write-through) atualiza no lugar e não perde acerto. Derivado por cache em `cacheWorkloadFor` (normalize e Inspetor usam o mesmo). Missões não mudam (nenhuma define `updatePct`); ruleset `v3` ignora (`simulation/runes-audit.test.ts`).
 
 ## Fora do índice (superseded)
 
