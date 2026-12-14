@@ -827,7 +827,7 @@ export function mountPhaseNavigation(
 
   const refreshFindings = (): void => {
     const g = simulated(getGraph());
-    // Always evaluate topology (structural + pressure) so Study Mode mentor works without Start.
+    // Always evaluate topology (structural + pressure) so the Lab mentor works without Start.
     latestFindings = analyzeTopology(g, undefined, { problemId: findingsProblemId });
     findingsPanel.sync(latestFindings);
     const layout = canvasLayoutRef.current;

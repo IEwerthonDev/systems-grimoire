@@ -978,13 +978,13 @@ describe('phase navigation', () => {
       expect(placementHandler).toHaveBeenCalledTimes(1);
     });
 
-    it('shows the Study Mode title in the active locale', () => {
+    it('shows the Lab title in the active locale, not the old "Modo Estudo"', () => {
       setLocale('pt-BR');
       mountPhaseNavigation(container, { mode: 'sandbox', problemId: '__sandbox__' });
       const title = () => container.querySelector('[data-testid="session-title"]')?.textContent;
-      expect(title()).toBe('Modo Estudo');
+      expect(title()).toBe('Laboratório');
       setLocale('en');
-      expect(title()).toBe('Study Mode');
+      expect(title()).toBe('Lab');
       setLocale('pt-BR');
     });
 
