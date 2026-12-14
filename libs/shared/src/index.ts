@@ -236,7 +236,7 @@ export {
   type RequirementContractInput,
   type RequirementKind,
 } from './contract/requirement-contract';
-export { sloFromRequirements, type RequirementSlo } from './contract/slo';
+export { sloFromRequirements, type RequirementSlo, type SloOptions } from './contract/slo';
 export {
   DEFAULT_WS_CONNECTIONS_PER_REPLICA,
   estimateWithinTolerance,

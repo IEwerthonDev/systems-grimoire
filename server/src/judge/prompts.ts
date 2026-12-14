@@ -122,7 +122,7 @@ function formatSimulationNumbers(input: JudgeInput, graph: ArchitectureGraph, re
     const neck = headroom.bottleneckLabel ? `, bottleneck: ${quoteUntrusted(headroom.bottleneckLabel, MAX_LABEL_CHARS)}` : '';
     lines.push(`- Capacity: ${num(headroom.maxRps)} RPS (${num(headroom.factor, 2)}× the load${neck})`);
   }
-  const slo = sloFromRequirements(input.requirements.nonFunctional);
+  const slo = sloFromRequirements(input.requirements.nonFunctional, { mobile: graph.nodes.some((n) => n.type === 'client_mobile') });
   const targets = [
     slo.latencyP99TargetMs !== undefined ? `p99 ≤ ${num(slo.latencyP99TargetMs)} ms` : null,
     slo.availabilityTarget !== undefined ? `availability ≥ ${num(slo.availabilityTarget, 3)}%` : null,

@@ -15,6 +15,13 @@ describe('mission contract helpers', () => {
     expect(promisedSlo([], 99.5)).toEqual({ availabilityTarget: 99.5 });
   });
 
+  it('AD-159: com Mobile App no desenho, incidentes e sondas seguem a meta do celular que o jogador prometeu', () => {
+    const f1 = ['Redirecionamento com p99 ≤ 80 ms (120 ms com Mobile App: o trecho de rádio do celular custa 40 ms)'];
+    expect(promisedSlo(f1, 99).latencyP99TargetMs).toBe(80);
+    expect(promisedSlo(f1, 99, { mobile: false }).latencyP99TargetMs).toBe(80);
+    expect(promisedSlo(f1, 99, { mobile: true }).latencyP99TargetMs).toBe(120);
+  });
+
   it('in a mission only running and speed get through', () => {
     expect(filterMissionSimChange({ rps: 1, readRatio: 2, running: true, speed: 5 })).toEqual({ running: true, speed: 5 });
   });

@@ -81,6 +81,16 @@ describe('judge prompt: simulation numbers and untrusted player data', () => {
     expect(prompt).toContain(`Load: ${getMission('url-shortener')!.workload.totalRps.toLocaleString('en-US')} RPS`);
   });
 
+  it('AD-159: com Mobile App no desenho, a meta prometida da F1 é a do celular (80 + 40 ms)', () => {
+    const graph = MISSION_FIXTURES['url-shortener/great']!;
+    const promised = ['Redirect with p99 ≤ 80 ms (120 ms with a Mobile App: the phone\'s radio leg costs 40 ms)'];
+    const input = (g: typeof graph): JudgeInput => ({ problemId: 'url-shortener', mode: 'study', locale: 'en', requirements: { functional: [], nonFunctional: promised }, graph: g });
+    expect(buildRigorousPrompt(getProblem('url-shortener')!, input(graph))).toContain('Targets the player promised: p99 ≤ 80 ms');
+    const withPhone = { ...graph, nodes: graph.nodes.map((n) => (n.type === 'client_web' ? { ...n, type: 'client_mobile' as const } : n)) };
+    expect(withPhone.nodes.some((n) => n.type === 'client_mobile')).toBe(true);
+    expect(buildRigorousPrompt(getProblem('url-shortener')!, input(withPhone))).toContain('Targets the player promised: p99 ≤ 120 ms');
+  });
+
   it('sends the cost cap when the mission has one', () => {
     const graph = MISSION_FIXTURES['chat-system/great']!;
     const prompt = buildRigorousPrompt(getProblem('chat-system')!, { problemId: 'chat-system', mode: 'study', locale: 'en', requirements: { functional: [], nonFunctional: [] }, graph });

@@ -3,6 +3,7 @@ import {
   isLockedToMission,
   lockSimulationToMission,
   sloFromRequirements,
+  type SloOptions,
   type ArchitectureGraph,
   type ContractReport,
   type Locale,
@@ -121,8 +122,8 @@ export interface SloTargetsLike {
 }
 
 /** Incidents and probes follow the SLO the player promised (F1), not the problem's suggestions. */
-export function promisedSlo(nonFunctional: readonly string[], fallbackAvailability: number): SloTargetsLike {
-  const slo = sloFromRequirements(nonFunctional);
+export function promisedSlo(nonFunctional: readonly string[], fallbackAvailability: number, options: SloOptions = {}): SloTargetsLike {
+  const slo = sloFromRequirements(nonFunctional, options);
   return {
     availabilityTarget: slo.availabilityTarget ?? fallbackAvailability,
     ...(slo.latencyP99TargetMs !== undefined ? { latencyP99TargetMs: slo.latencyP99TargetMs } : {}),

@@ -757,7 +757,8 @@ export function mountPhaseNavigation(
   /** F1: incidents and probes hold the player to the NFRs they chose, not to the problem's suggestions. */
   const resolveSloTargets = (): SloTargets => {
     const fallback = getGraph().simulation?.targetAvailability ?? DEFAULT_TARGET_AVAILABILITY;
-    return isSandbox ? { availabilityTarget: fallback } : promisedSlo(getRequirements().nonFunctional, fallback);
+    const mobile = getGraph().nodes.some((n) => n.type === 'client_mobile');
+    return isSandbox ? { availabilityTarget: fallback } : promisedSlo(getRequirements().nonFunctional, fallback, { mobile });
   };
 
   const refreshChaosChrome = (): void => {
