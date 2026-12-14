@@ -1358,6 +1358,14 @@ export function mountPhaseNavigation(
   const problemMenuBtn = document.createElement('button');
   problemMenuBtn.type = 'button';
   problemMenuBtn.setAttribute('data-testid', 'canvas-menu-problem');
+  const glossaryMenuBtn = document.createElement('button');
+  glossaryMenuBtn.type = 'button';
+  glossaryMenuBtn.setAttribute('data-testid', 'canvas-menu-glossary');
+  const glossaryRef: { current: { open(): void } | null } = { current: null };
+  glossaryMenuBtn.addEventListener('click', () => {
+    canvasLayoutRef.current?.closeMenu();
+    glossaryRef.current?.open();
+  });
   const introLink = document.createElement('a');
   introLink.href = '/';
   introLink.setAttribute('data-testid', 'canvas-intro-link');
@@ -1365,6 +1373,7 @@ export function mountPhaseNavigation(
   const labelCanvasChrome = (): void => {
     problemBtn.textContent = t('canvas.problem');
     problemMenuBtn.textContent = t('canvas.problem');
+    glossaryMenuBtn.textContent = `${t('glossary.title')} · G`;
     introLink.textContent = t('canvas.introLink');
     if (runPaletteButtonRef.current) setPaletteButtonLabel(runPaletteButtonRef.current, t('palettePicker.button'));
     if (budgetPurse) refreshFindings();
@@ -1828,6 +1837,7 @@ export function mountPhaseNavigation(
     menuItems: [
       ...(isSandbox ? [] : [{ element: problemMenuBtn, phoneOnly: true }]),
       { element: versionsMenuBtn, phoneOnly: true },
+      { element: glossaryMenuBtn },
       ...(isRogue ? [] : [{ element: shareBtn }]),
       ...(videoBtn ? [{ element: videoBtn }] : []),
       ...(importBtn ? [{ element: importBtn }] : []),
@@ -2055,6 +2065,7 @@ export function mountPhaseNavigation(
   componentPanel?.render(selectedComponent);
 
   const glossaryPanel = openGlossaryPanel(isSandbox ? URL_SHORTENER_ID : problemId, shell);
+  glossaryRef.current = glossaryPanel;
   const unbindGlossaryShortcut = bindGlossaryShortcut(glossaryPanel);
 
   const escapeTargets = (): Array<{

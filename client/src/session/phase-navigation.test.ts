@@ -998,6 +998,21 @@ describe('phase navigation', () => {
       expect(container.querySelector('[data-testid="live-metrics-fab"]')).toBeTruthy();
     });
 
+    it('the glossary has a visible way in: "Glossário · G" in the More actions menu opens it, in PT and EN', () => {
+      setLocale('pt-BR');
+      mountPhaseNavigation(container, { mode: 'sandbox', problemId: '__sandbox__' });
+      const item = container.querySelector<HTMLButtonElement>('[data-testid="canvas-menu-glossary"]')!;
+      expect(item.closest('[data-testid="canvas-menu"]')).toBeTruthy();
+      expect(item.textContent).toBe('Glossário · G');
+      const panel = container.querySelector<HTMLElement>('[data-testid="glossary-panel"]')!;
+      expect(panel.hidden).toBe(true);
+      item.click();
+      expect(panel.hidden).toBe(false);
+      setLocale('en');
+      expect(item.textContent).toBe('Glossary · G');
+      setLocale('pt-BR');
+    });
+
     it('closes other design drawers when Chaos Lab opens in Practice', () => {
       mountPhaseNavigation(container, { mode: 'study' });
       container.querySelector<HTMLButtonElement>('[data-testid="briefing-start"]')!.click();
