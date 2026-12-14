@@ -517,3 +517,13 @@ h2.rn-sheet__name {
     width: min(520px, 62vw);
   }
 }
+
+/* Runas no celular estreito: três links e o botão da paleta (AD-148) não cabem ao lado do logo inteiro;
+   abaixo de 420 px o logo mostra só o livro (o nome segue no alt), como o selo da landing no celular. */
+@media (max-width: 420px) {
+  .pg--runes .pg-brand img {
+    width: 28px;
+    object-fit: cover;
+    object-position: left center;
+  }
+}

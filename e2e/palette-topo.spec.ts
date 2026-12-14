@@ -78,3 +78,18 @@ test('/play?ultimato=daily: a corrida aberta por link também tem o botão da pa
   expect(await stored(page)).toBe('parchment');
   await expect(btn).toBeFocused();
 });
+
+for (const path of ['/termos', '/404.html', '/runas', '/runas/pub_sub']) {
+  test(`${path}: botão da paleta no topo, escolha gravada vale depois de recarregar`, async ({ page }) => {
+    await page.goto(path);
+    const btn = page.locator('.pg-top [data-palette-open]');
+    await expect(btn).toBeVisible();
+    await btn.click();
+    await page.getByTestId('palette-choice-parchment').click();
+    await expect.poll(() => palette(page)).toBe('parchment');
+    expect(await stored(page)).toBe('parchment');
+    await page.reload();
+    expect(await palette(page)).toBe('parchment');
+    expect(await abyss(page)).toBe('#ebe2cd');
+  });
+}

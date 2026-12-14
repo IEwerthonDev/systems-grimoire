@@ -3,6 +3,8 @@ import { STATUS_COPY, type PageLocale } from './copy';
 import { runStatusChecks, statusText } from './status-checks';
 import { notFoundLocale } from './locale';
 import { injectWebMetrics } from '../analytics/web-metrics';
+import { bindPaletteButton, setPaletteButtonLabel } from '../ui/palette-button';
+import { CHROME } from './copy';
 
 const LOCALE_KEY = 'sdq-locale';
 
@@ -24,6 +26,8 @@ function showNotFoundLocale(locale: PageLocale): void {
     swap.lang = alt;
     swap.onclick = () => showNotFoundLocale(alt);
   }
+  const palette = document.querySelector<HTMLElement>('[data-palette-open]');
+  if (palette) setPaletteButtonLabel(palette, CHROME[locale].palette);
   const home = document.querySelector<HTMLAnchorElement>('[data-home]');
   if (home) home.href = locale === 'en' ? '/en' : '/';
   document.title = locale === 'en' ? 'Page not found · Systems Grimoire' : 'Página não encontrada · Systems Grimoire';
@@ -61,5 +65,9 @@ const status = document.querySelector<HTMLElement>('[data-status]');
 if (status) {
   void refreshStatus(status);
   status.querySelector('[data-recheck]')?.addEventListener('click', () => void refreshStatus(status));
+}
+/* AD-148: o botão da paleta do topo; o seletor vem sob demanda no primeiro uso */
+for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-palette-open]')) {
+  bindPaletteButton(btn, { locale: () => document.documentElement.lang });
 }
 injectWebMetrics();

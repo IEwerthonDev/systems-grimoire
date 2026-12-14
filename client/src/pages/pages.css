@@ -345,6 +345,14 @@
   min-width: var(--g-touch);
 }
 
+/* Nome do logo em tinta escura nas paletas claras, em qualquer largura (a lista é a de scheme 'light' em
+   theme/palettes.ts; static-pages-palette.test.ts confere). Na landing o global.css só troca acima de 640 px,
+   porque abaixo o <picture> dela mostra o selo; aqui o logo é sempre o horizontal. */
+:root:is([data-palette='parchment'], [data-palette='sepia'], [data-palette='willow'], [data-palette='snowfall'], [data-palette='ink'])
+  .pg-brand img[src='/brand/logo-horizontal-compacto.svg'] {
+  content: url('/brand/logo-horizontal-compacto-claro.svg');
+}
+
 @media (max-width: 560px) {
   .pg {
     --pg-wrap: calc(100% - 32px);

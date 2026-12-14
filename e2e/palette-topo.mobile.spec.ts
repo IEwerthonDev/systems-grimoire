@@ -14,6 +14,8 @@ for (const [path, testId] of [
   ['/', 'landing-palette-open'],
   ['/play', 'library-palette-open'],
   ['/play?ultimato=daily', 'run-palette-open'],
+  ['/termos', 'palette-open'],
+  ['/runas/pub_sub', 'palette-open'],
 ] as const) {
   test(`${path}: botão de toque e seletor dentro da tela`, { tag: '@smoke' }, async ({ page }) => {
     await page.goto(path);

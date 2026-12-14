@@ -3,6 +3,7 @@ import { getCurse } from '../../../libs/shared/src/rogue/curses';
 import { profileOf } from '../../../libs/shared/src/simulation/component-profiles';
 import type { ComponentType } from '../../../libs/shared/src/schema/component-types';
 import { glyphMarkup } from '../theme/runes';
+import { paletteButtonMarkup } from '../ui/palette-button';
 import { t } from '../i18n/t';
 import { componentUse, normalizeSearch } from '../ui/component-search';
 import { renderDiagram } from './diagram';
@@ -162,7 +163,7 @@ function header(page: RunePage): string {
   return `<a class="pg-skip" href="#conteudo">${locale === 'en' ? 'Skip to content' : 'Pular para o conteúdo'}</a>
 <header class="pg-top">
 <a class="pg-brand" href="${home}"><img src="/brand/logo-horizontal-compacto.svg" alt="Systems Grimoire" width="144" height="32" /></a>
-<nav class="pg-top__nav" aria-label="Systems Grimoire"><a class="pg-top__lang" href="${RUNES_INDEX_PATH[locale]}"${page.id ? '' : ' aria-current="page"'}>${esc(tr('runes.nav', locale))}</a><a class="pg-top__play" href="/play">${locale === 'en' ? 'Play' : 'Jogar'}</a><a class="pg-top__lang" href="${pathOf(page, alt)}" hreflang="${alt}" lang="${alt}">${alt === 'en' ? 'English' : 'Português'}</a></nav>
+<nav class="pg-top__nav" aria-label="Systems Grimoire"><a class="pg-top__lang" href="${RUNES_INDEX_PATH[locale]}"${page.id ? '' : ' aria-current="page"'}>${esc(tr('runes.nav', locale))}</a><a class="pg-top__play" href="/play">${locale === 'en' ? 'Play' : 'Jogar'}</a><a class="pg-top__lang" href="${pathOf(page, alt)}" hreflang="${alt}" lang="${alt}">${alt === 'en' ? 'English' : 'Português'}</a>${paletteButtonMarkup(`aria-label="${esc(tr('palettePicker.button', locale))}" title="${esc(tr('palettePicker.button', locale))}"`)}</nav>
 </header>`;
 }
 

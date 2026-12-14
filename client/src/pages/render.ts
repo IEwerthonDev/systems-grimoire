@@ -1,4 +1,5 @@
 import { CHROME, LEGAL_UPDATED, PAGE_PATHS, PAGES, REPO_URL, STATUS_COPY, type PageId, type PageLocale } from './copy';
+import { paletteButtonMarkup } from '../ui/palette-button';
 
 export const SITE_ORIGIN = 'https://systems-grimoire.vercel.app';
 export const STATUS_ROWS = ['api', 'kv', 'auth', 'judge', 'leaderboard'] as const;
@@ -17,7 +18,7 @@ function header(id: PageId, locale: PageLocale): string {
   return `<a class="pg-skip" href="#conteudo">${c.skip}</a>
 <header class="pg-top">
 <a class="pg-brand" href="${homeOf(locale)}" data-home><img src="/brand/logo-horizontal-compacto.svg" alt="Systems Grimoire" width="144" height="32" /></a>
-<nav class="pg-top__nav" aria-label="Systems Grimoire"><a class="pg-top__play" href="/play">${c.play}</a>${langLink}</nav>
+<nav class="pg-top__nav" aria-label="Systems Grimoire"><a class="pg-top__play" href="/play">${c.play}</a>${langLink}${paletteButtonMarkup(`aria-label="${escapeAttr(c.palette)}" title="${escapeAttr(c.palette)}"`)}</nav>
 </header>`;
 }
 
