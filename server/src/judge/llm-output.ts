@@ -1,5 +1,5 @@
-import type { ArchitectureGraph, FeedbackItem, JudgePartialResult, ReqCoverageItem } from '@sdq/shared';
-import { normalizeGraph } from '@sdq/shared';
+import type { ArchitectureGraph, FeedbackItem, JudgePartialResult, Locale, ReqCoverageItem } from '@sdq/shared';
+import { neutralizeRealBrands, normalizeGraph } from '@sdq/shared';
 
 /** The AI answer is not the agreed JSON: the judge falls back to the deterministic result (AD-132). */
 export class LlmSchemaError extends Error {
@@ -28,7 +28,8 @@ export interface JudgeAiOutput {
   dropped: number;
 }
 
-const clip = (value: unknown, max: number): string => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+type Clip = (value: unknown, max: number) => string;
+const rawClip: Clip = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -46,7 +47,7 @@ function list(record: Record<string, unknown>, key: string): unknown[] {
  * and `evidence` must say what number or finding it rests on. A "blocker" from the AI becomes "major": only the
  * engine creates blockers (AD-132).
  */
-function item(raw: unknown, ids: ReadonlySet<string>, typeById: ReadonlyMap<string, string>): FeedbackItem | null {
+function item(raw: unknown, ids: ReadonlySet<string>, typeById: ReadonlyMap<string, string>, clip: Clip): FeedbackItem | null {
   if (!isRecord(raw)) return null;
   const title = clip(raw.title, MAX_TITLE);
   const evidence = clip(raw.evidence, MAX_EVIDENCE);
@@ -66,7 +67,7 @@ function item(raw: unknown, ids: ReadonlySet<string>, typeById: ReadonlyMap<stri
   };
 }
 
-function coverage(raw: unknown[]): ReqCoverageItem[] {
+function coverage(raw: unknown[], clip: Clip): ReqCoverageItem[] {
   return raw.flatMap((x) => {
     if (!isRecord(x) || typeof x.requirement !== 'string') return [];
     if (x.status !== 'covered' && x.status !== 'partial' && x.status !== 'missing') return [];
@@ -78,21 +79,23 @@ function coverage(raw: unknown[]): ReqCoverageItem[] {
 /**
  * Validates the AI answer against the agreed schema (AD-132). Not an object, or no score in 0–100, or a list
  * that is not a list: throws `LlmSchemaError` and the caller falls back to the deterministic judge. Items that
- * do not cite the drawing are dropped, never trusted.
+ * do not cite the drawing are dropped, never trusted. Every narrative field goes through `neutralizeRealBrands`:
+ * a real brand that slipped past the prompt becomes the generic piece (AD-166).
  */
-export function parseJudgeOutput(raw: unknown, graph: ArchitectureGraph): JudgeAiOutput {
+export function parseJudgeOutput(raw: unknown, graph: ArchitectureGraph, locale: Locale = 'pt-BR'): JudgeAiOutput {
   if (!isRecord(raw)) throw new LlmSchemaError('answer is not a JSON object');
   const score = raw.score;
   if (typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > 100) {
     throw new LlmSchemaError('"score" must be a number from 0 to 100');
   }
+  const clip: Clip = (value, max) => neutralizeRealBrands(rawClip(value, max), locale);
   const g = normalizeGraph(graph);
   const ids = new Set([...g.nodes.map((n) => n.id), ...g.edges.map((e) => e.id)]);
   const typeById = new Map(g.nodes.map((n) => [n.id, n.type as string]));
   let dropped = 0;
   const items = (key: string): FeedbackItem[] => {
     const all = list(raw, key);
-    const kept = all.map((x) => item(x, ids, typeById)).filter((x): x is FeedbackItem => x != null);
+    const kept = all.map((x) => item(x, ids, typeById, clip)).filter((x): x is FeedbackItem => x != null);
     dropped += all.length - Math.min(kept.length, MAX_ITEMS_PER_LIST);
     return kept.slice(0, MAX_ITEMS_PER_LIST);
   };
@@ -104,7 +107,7 @@ export function parseJudgeOutput(raw: unknown, graph: ArchitectureGraph): JudgeA
     strengths: items('strengths'),
     criticalIssues: items('criticalIssues'),
     improvements: items('improvements'),
-    requirementCoverage: coverage(list(raw, 'requirementCoverage')),
+    requirementCoverage: coverage(list(raw, 'requirementCoverage'), clip),
     dropped,
   };
 }

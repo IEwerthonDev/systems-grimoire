@@ -522,7 +522,7 @@ export async function judgeSubmission(input: JudgeInput, client: LlmClient): Pro
     system: prompt.system,
     text: prompt.user,
   });
-  const out = parseJudgeOutput(raw, input.graph);
+  const out = parseJudgeOutput(raw, input.graph, locale);
   const partial = asPartial(out);
   const merged = mergeConsensus(partial, partial, normalizedInput);
   const result = mergeWithStructuralHardGate(merged, report, normalizedInput, report.scaleChecklistLines.join('\n'));

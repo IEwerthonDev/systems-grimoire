@@ -445,4 +445,4 @@ export {
   safeNoteHref,
 } from './share/canvas-notes';
 export type { CanvasNote, CanvasNoteAnchor, CanvasNotesParse, NoteBlock, NoteBox, NoteInline } from './share/canvas-notes';
-export { REAL_BRANDS, mentionsRealBrand } from './i18n/real-brands';
+export { REAL_BRANDS, REAL_BRAND_GENERIC, mentionsRealBrand, neutralizeRealBrands, realBrandsInstruction } from './i18n/real-brands';

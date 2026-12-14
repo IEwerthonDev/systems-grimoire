@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getProblem, MISSION_FIXTURES, type ArchitectureGraph, type JudgeInput } from '@sdq/shared';
+import { getProblem, mentionsRealBrand, MISSION_FIXTURES, type ArchitectureGraph, type JudgeInput } from '@sdq/shared';
 import { judgeStructuralOnly, judgeSubmission } from './dual-judge';
 import { handleJudgeRequest } from './handle-judge-request';
 import { ANTHROPIC_MAX_TOKENS, ANTHROPIC_VERSION, createLlmClient, isAnthropicBaseUrl, JUDGE_SEED } from './llm-client';
@@ -246,5 +246,42 @@ describe('juiz com IA calibrada (AD-132)', { timeout: 20_000 }, () => {
     expect(isAnthropicBaseUrl('https://api.openai.com/v1')).toBe(false);
     expect(isAnthropicBaseUrl('https://api.anthropic.com.evil.example/v1')).toBe(false);
     expect(isAnthropicBaseUrl('não é url')).toBe(false);
+  });
+});
+
+describe('sem marca real na resposta da IA (AD-166)', () => {
+  const graph = fixture('url-shortener/great');
+
+  it('o prompt do juiz proíbe marcas na língua do jogador', () => {
+    const pt = buildJudgePrompt(getProblem('url-shortener')!, input('url-shortener', graph)).system;
+    const en = buildJudgePrompt(getProblem('url-shortener')!, { ...input('url-shortener', graph), locale: 'en' }).system;
+    expect(pt).toMatch(/Nunca cite marcas, empresas ou produtos reais \(S3, AWS/);
+    expect(en).toMatch(/Never name real brands, companies or products \(S3, AWS/);
+  });
+
+  it('marca que escapa vira a peça genérica em todos os campos narrativos', () => {
+    const out = parseJudgeOutput(
+      {
+        score: 80,
+        rigorous: 'O Redis segura as leituras.',
+        pragmatic: 'Mais barato que o DynamoDB.',
+        strengths: [cited({ title: 'Redis no caminho', explanation: 'Como o Bitly faz.', howToImprove: 'Troque o Postgres.', evidence: 'acerto do Redis 90%' })],
+        requirementCoverage: [{ requirement: 'Redirecionar', type: 'functional', status: 'covered', explanation: 'Via Cloudflare.' }],
+      },
+      graph,
+      'pt-BR',
+    );
+    expect(out.rigorous).toBe('O Cache segura as leituras.');
+    expect(out.pragmatic).toBe('Mais barato que o NoSQL Database.');
+    expect(out.strengths[0]).toMatchObject({ title: 'Cache no caminho', explanation: 'Como o encurtador de links faz.', howToImprove: 'Troque o SQL Database.', evidence: 'acerto do Cache 90%' });
+    expect(out.requirementCoverage[0]!.explanation).toBe('Via CDN.');
+  });
+
+  it('no caminho inteiro do juiz com IA, nada do que o jogador lê cita marca', async () => {
+    const client = answering({ score: 90, rigorous: 'Kafka would help.', pragmatic: 'Like Netflix.', strengths: [cited({ title: 'Redis cache', explanation: 'Like Twitter.' })] });
+    const result = await judgeSubmission({ ...input('url-shortener', graph), locale: 'en' }, client);
+    const narrative = [result.judgeDebate?.rigorous, result.judgeDebate?.pragmatic, ...result.strengths.flatMap((s) => [s.title, s.explanation])].join(' ');
+    expect(narrative).toContain('Event Log would help.');
+    expect(mentionsRealBrand(narrative)).toBe(false);
   });
 });

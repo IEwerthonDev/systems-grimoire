@@ -10,6 +10,7 @@ import {
   isCoreRealismProblem,
   MISSION_FIXTURES,
   normalizeGraph,
+  realBrandsInstruction,
   requirementKey,
   SANDBOX_PROBLEM_ID,
   sloFromRequirements,
@@ -323,6 +324,7 @@ export function buildJudgePrompt(problem: Problem, input: JudgeInput, report?: S
   const system = [
     'You are the judge of a system design exercise. You give ONE answer that holds two readings: rigorous and pragmatic.',
     localeInstruction(locale),
+    realBrandsInstruction(locale),
     'The deterministic engine already measured the drawing: its numbers, findings, goals and blockers are facts you must not contradict.',
     'Score against the simulation numbers, the targets and the findings: p99, availability, capacity and cost versus the reference and the cap decide. Quote the numbers you rely on.',
     'A config counts only through its measured effect on those numbers. A config that moves no metric toward a goal earns nothing; one that raises cost with no effect is overengineering and should cost points. Notes never replace a measured result.',

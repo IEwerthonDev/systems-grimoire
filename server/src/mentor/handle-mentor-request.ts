@@ -1,5 +1,5 @@
 import type { MentorResult } from '@sdq/shared';
-import { analyzeTopology } from '@sdq/shared';
+import { analyzeTopology, neutralizeRealBrands } from '@sdq/shared';
 import { createJudgeLlmClient } from '../judge/handle-judge-request';
 import { shouldUseMock, type LlmClient } from '../judge/mock-llm-client';
 import {
@@ -77,13 +77,14 @@ export async function handleMentorRequest(
       ),
     );
     const mock = buildMockMentorResult(input);
+    const clean = (text: string) => neutralizeRealBrands(text, input.locale ?? 'pt-BR');
     return {
       status: 200,
       headers: { [MENTOR_MODE_HEADER]: 'ai' },
       body: {
         action: input.action,
-        title: typeof json.title === 'string' && json.title.trim() ? json.title : mock.title,
-        body: typeof json.body === 'string' && json.body.trim() ? json.body : mock.body,
+        title: typeof json.title === 'string' && json.title.trim() ? clean(json.title) : mock.title,
+        body: typeof json.body === 'string' && json.body.trim() ? clean(json.body) : mock.body,
         relatedFindings: findings.map((f) => f.code),
       },
     };

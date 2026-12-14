@@ -75,3 +75,24 @@ describe('mentor prompt follows the game language', () => {
     expect(en.join(' ')).not.toMatch(/\b(carga|réplicas|capacidade|perto|acima|deste|nó)\b/i);
   });
 });
+
+describe('mentor prompt forbids real brands (AD-166)', () => {
+  const branded: ArchitectureGraph = {
+    nodes: [
+      { id: 'node-1', type: 'app_server', label: 'App Server', position: { x: 0, y: 0, z: 0 } },
+      { id: 'node-2', type: 'cache_redis', label: 'Redis', position: { x: 1, y: 0, z: 0 } },
+    ],
+    edges: [{ id: 'e1', from: 'node-1', to: 'node-2', direction: 'forward' }],
+  };
+
+  it('carries the rule in the player language', () => {
+    expect(buildMentorPrompt({ action: 'hint', graph: branded, locale: 'pt-BR' }, [])).toContain('Nunca cite marcas, empresas ou produtos reais');
+    expect(buildMentorPrompt({ action: 'hint', graph: branded, locale: 'en' }, [])).toContain('Never name real brands, companies or products');
+  });
+
+  it('a label that names a brand gives way to the generic piece name', () => {
+    expect(mentorNodeNames(branded).get('node-2')).toBe('Cache');
+    const graphJson = buildMentorPrompt({ action: 'hint', graph: branded, locale: 'en' }, []).split('Graph:\n')[1]!;
+    expect(graphJson).not.toContain('"Redis"');
+  });
+});

@@ -43,3 +43,16 @@ describe('mentor sob carga', () => {
     expect(parseMentorRequestBody({ action: 'evaluate', graph, findings }).ok).toBe(false);
   });
 });
+
+describe('mentor sem marca real (AD-166)', () => {
+  it('marca que escapa na resposta da IA vira a peça genérica, na língua do jogador', async () => {
+    const res = await handleMentorRequest({
+      body: { action: 'hint', graph, locale: 'pt-BR' },
+      ip: '10.0.0.3',
+      env: {},
+      llmClient: { completeJson: async () => ({ title: 'Ponha um Redis', body: 'Como o iFood faz: Kafka entre o app e o Postgres.' }) as never },
+    });
+    expect(res.headers?.['X-Mentor-Mode']).toBe('ai');
+    expect(res.body).toMatchObject({ title: 'Ponha um Cache', body: 'Como o app de delivery faz: Event Log entre o app e o SQL Database.' });
+  });
+});
