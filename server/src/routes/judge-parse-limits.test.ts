@@ -39,4 +39,12 @@ describe('entrada do juiz', () => {
     expect(parseJudgeRequestBody({ ...base(), mode: 'speedrun' })).toMatchObject({ ok: false });
     expect(parseJudgeRequestBody({ ...base(), mode: 'rogue' })).toMatchObject({ ok: false });
   });
+  it('requisito da F1 com o texto de antes da AD-159 chega ao juiz com o texto atual (AD-162)', () => {
+    const body = base();
+    body.requirements.nonFunctional = ['Redirect with p99 ≤ 80 ms'];
+    expect(parseJudgeRequestBody(body)).toMatchObject({
+      ok: true,
+      input: { requirements: { functional: ['Encurtar URL'], nonFunctional: [expect.stringContaining('120 ms with a Mobile App')] } },
+    });
+  });
 });

@@ -1,6 +1,7 @@
 import {
   getProblem,
   isArchivedProblemId,
+  migrateRequirements,
   parseGameMode,
   validateGraph,
   type ArchitectureGraph,
@@ -93,10 +94,7 @@ export function parseJudgeRequestBody(body: unknown): ParseResult {
     ok: true,
     input: {
       problemId,
-      requirements: {
-        functional: req.functional,
-        nonFunctional: req.nonFunctional,
-      },
+      requirements: migrateRequirements(problemId, { functional: req.functional, nonFunctional: req.nonFunctional }),
       graph,
       mode,
       locale: isLocale(localeRaw) ? localeRaw : 'pt-BR',

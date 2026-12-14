@@ -418,6 +418,7 @@ export const F1_MISSION: Mission = {
       { check: { kind: 'metric', metric: 'availability', cmp: 'gte', value: F1_TARGETS.availability } },
       { step: 'store' },
     ],
+    renamed: [{ type: 'nonFunctional', index: 2, was: t(`Redirecionamento com p99 ≤ ${F1_TARGETS.p99} ms`, `Redirect with p99 ≤ ${F1_TARGETS.p99} ms`) }],
     decoys: [
       {
         type: 'functional',

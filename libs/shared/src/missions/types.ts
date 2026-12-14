@@ -128,6 +128,15 @@ export interface MissionContract {
   functional: ClauseProof[];
   nonFunctional: ClauseProof[];
   decoys: DecoyRequirement[];
+  /** Suggested chips whose text changed: a session saved with the old text gets the current one (AD-162). */
+  renamed?: RenamedRequirement[];
+}
+
+export interface RenamedRequirement {
+  type: 'functional' | 'nonFunctional';
+  /** Index in `problem.suggestedRequirements[type]`. */
+  index: number;
+  was: MissionText;
 }
 
 export interface MissionWorkload {

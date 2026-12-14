@@ -1,5 +1,5 @@
 import type { ArchitectureGraph, CanvasNote, DesignSessionRecord, JudgeResult } from '@sdq/shared';
-import { DEFAULT_SIMULATION, getMission, normalizeCanvasNotes, parseGameMode, SANDBOX_PROBLEM_ID } from '@sdq/shared';
+import { DEFAULT_SIMULATION, getMission, migrateRequirements, normalizeCanvasNotes, parseGameMode, SANDBOX_PROBLEM_ID } from '@sdq/shared';
 import type { GameMode, GamePhase } from '../test-hook';
 import { initGameState } from '../test-hook';
 import { generateSessionId } from './session-id';
@@ -185,7 +185,7 @@ export function hydrateFromDesignSession(
     mode,
     phase: 'canvas',
     requirements: record.requirements
-      ? cloneRequirements(record.requirements)
+      ? migrateRequirements(record.problemId, record.requirements)
       : { functional: [], nonFunctional: [] },
     graph: cloneGraph(record.graph),
     notes: normalizeCanvasNotes(record.notes, record.graph),
@@ -220,7 +220,7 @@ export function hydrateFromDraft(
     problemId: draft.problemId,
     mode: draft.mode,
     phase: draft.phase,
-    requirements: cloneRequirements(draft.requirements),
+    requirements: migrateRequirements(draft.problemId, draft.requirements),
     graph: cloneGraph(draft.graph),
     notes: normalizeCanvasNotes(draft.notes, draft.graph),
     guidedMode: options.guidedMode ?? false,

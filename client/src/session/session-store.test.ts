@@ -8,6 +8,7 @@ import {
   getGraph,
   getSession,
   hydrateFromDesignSession,
+  hydrateFromDraft,
   reopenMode,
   markSubmitted,
   resetSessionStore,
@@ -204,6 +205,26 @@ describe('session store', () => {
     });
     expect(session.mode).toBe('study');
     expect(window.__GAME_STATE__.elapsedMs).toBeNull();
+  });
+  it('sessão e rascunho salvos com a meta antiga da F1 (p99 ≤ 80 ms) reabrem com a meta atual, 120 ms com Mobile App (AD-162)', () => {
+    const old = { functional: ['Criar um link curto a partir de um endereço longo'], nonFunctional: ['Redirecionamento com p99 ≤ 80 ms', 'Meu texto'] };
+    const expected = [`Redirecionamento com p99 ≤ 80 ms (120 ms com Mobile App: o trecho de rádio do celular custa 40 ms)`, 'Meu texto'];
+    hydrateFromDesignSession({
+      id: 'antes-ad-159',
+      problemId: 'url-shortener',
+      playerNickname: 'alice',
+      status: 'in_progress',
+      graph: sampleGraph,
+      requirements: old,
+      mode: 'study',
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    });
+    expect(window.__GAME_STATE__.requirements.nonFunctional).toEqual(expected);
+    resetSessionStore();
+    hydrateFromDraft({ sessionId: 'rascunho', problemId: 'url-shortener', mode: 'study', phase: 'requirements', requirements: { functional: [], nonFunctional: ['Redirect with p99 ≤ 80 ms'] }, graph: sampleGraph, elapsedMs: 0 });
+    expect(window.__GAME_STATE__.requirements.nonFunctional).toEqual([`Redirect with p99 ≤ 80 ms (120 ms with a Mobile App: the phone's radio leg costs 40 ms)`]);
+    expect(old.nonFunctional[0]).toBe('Redirecionamento com p99 ≤ 80 ms');
   });
 });
 
