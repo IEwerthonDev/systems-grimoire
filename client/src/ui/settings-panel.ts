@@ -105,10 +105,6 @@ function injectSettingsStyles(): void {
     }
     .sdq-settings-panel[hidden] { display: none !important; }
     .sdq-settings-root[hidden] { display: none !important; }
-    .sdq-settings-panel h2 {
-      margin: 0 0 12px;
-      font-size: 15px;
-    }
     .sdq-settings-panel__row {
       display: flex;
       align-items: center;
@@ -193,14 +189,14 @@ export function mountSettingsPanel(
   openBtn.className = inline ? 'sdq-settings-btn--in-header' : 'sdq-settings-fab';
   openBtn.setAttribute('data-testid', 'settings-open');
   openBtn.textContent = t('settings.title');
+  openBtn.id = 'sdq-settings-open';
 
   const panel = document.createElement('div');
   panel.className = inline ? 'sdq-settings-panel sdq-settings-panel--anchored' : 'sdq-settings-panel';
   panel.setAttribute('data-testid', 'settings-panel');
   panel.hidden = true;
-
-  const title = document.createElement('h2');
-  title.textContent = t('settings.title');
+  panel.setAttribute('role', 'region');
+  panel.setAttribute('aria-labelledby', openBtn.id);
 
   const soundRow = document.createElement('div');
   soundRow.className = 'sdq-settings-panel__row';
@@ -485,7 +481,6 @@ export function mountSettingsPanel(
     cvdHint.textContent = t('settings.cvdStatesHint', undefined, storage);
     syncPalette();
     openBtn.textContent = t('settings.title', undefined, storage);
-    title.textContent = t('settings.title', undefined, storage);
     soundLabel.textContent = t('settings.sound', undefined, storage);
     motionLabel.textContent = t('settings.motion', undefined, storage);
     motionHint.textContent = t('settings.motionHint', undefined, storage);
@@ -509,7 +504,7 @@ export function mountSettingsPanel(
     paint();
   };
 
-  panel.append(title, paletteGroup, systemRow, systemPair, cvdRow, glowRow.row, textRow.row, gridRow.row, soundRow, motionRow, fxRow, localeRow);
+  panel.append(paletteGroup, systemRow, systemPair, cvdRow, glowRow.row, textRow.row, gridRow.row, soundRow, motionRow, fxRow, localeRow);
 
   const root = document.createElement('div');
   root.className = 'sdq-settings-root';

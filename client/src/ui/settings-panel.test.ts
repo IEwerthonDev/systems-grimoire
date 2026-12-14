@@ -104,4 +104,22 @@ describe('settings-panel', () => {
     expect(storage.getItem('sdq-locale')).toBe('en');
     expect(host.querySelector('[data-testid="settings-panel"]')?.textContent).toContain('Reduce motion');
   });
+
+  it('aberto, "Configurações" aparece uma vez só (no botão), e o painel leva esse nome, em PT e EN', () => {
+    for (const locale of ['pt-BR', 'en'] as const) {
+      storage.setItem('sdq-locale', locale);
+      const root = document.createElement('div');
+      document.body.appendChild(root);
+      mountSettingsPanel(root, { storage });
+      const word = locale === 'en' ? 'Settings' : 'Configurações';
+      const openBtn = root.querySelector('[data-testid="settings-open"]') as HTMLButtonElement;
+      openBtn.click();
+      const panel = root.querySelector('[data-testid="settings-panel"]') as HTMLElement;
+      expect(panel.hidden).toBe(false);
+      const leaves = [...root.querySelectorAll('*')].filter((el) => el.children.length === 0 && el.textContent?.trim() === word);
+      expect(leaves).toEqual([openBtn]);
+      expect(root.querySelector(`#${panel.getAttribute('aria-labelledby')}`)).toBe(openBtn);
+      root.remove();
+    }
+  });
 });

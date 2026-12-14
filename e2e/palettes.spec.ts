@@ -116,7 +116,7 @@ test('passar o mouse num cartão mostra a paleta sem gravar; sair volta', async 
   await page.locator('[data-palette-option="sepia"]').hover();
   await expect.poll(() => palette(page)).toBe('sepia');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sdq-user-preferences') ?? '{}').palette ?? null)).toBeNull();
-  await page.getByTestId('settings-panel').locator('h2').hover();
+  await page.getByTestId('settings-panel').locator('.sdq-settings-panel__row').first().hover();
   await expect.poll(() => palette(page)).toBeNull();
   expect(await canvasBg(page)).toBe(rgb(AMETHYST_ABYSS));
 });
@@ -143,10 +143,10 @@ test('tamanho do texto 125 % cresce o painel sem rolagem lateral e volta antes d
   await openLab(page);
   await openSettings(page);
   const zoomOf = (sel: string) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).zoom);
-  expect(await zoomOf('.sdq-settings-panel > h2')).toBe('1');
+  expect(await zoomOf('.sdq-settings-panel > *')).toBe('1');
   await page.getByTestId('settings-text-scale-select').selectOption('125');
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.textScale)).toBe('125');
-  expect(await zoomOf('.sdq-settings-panel > h2')).toBe('1.25');
+  expect(await zoomOf('.sdq-settings-panel > *')).toBe('1.25');
   expect(await zoomOf('.sdq-cv-panel__body > *')).toBe('1.25');
   expect(await page.getByTestId('blueprint-canvas').evaluate((el) => getComputedStyle(el).zoom)).toBe('1');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
