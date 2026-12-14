@@ -1,6 +1,7 @@
 import type { ArchitectureGraph } from '../../schema/architecture-graph';
 import type { ProblemDefinition } from '../../schema/problem';
 import type { Mission, Predicate } from '../types';
+import { MOBILE_RADIO_RTT_MS } from '../../simulation/component-profiles';
 import { budgetLoad, cache, design, e, hints, n, sql, t } from './kit';
 
 const CLIENT = ['client_web', 'client_mobile'] as const;
@@ -11,13 +12,29 @@ const STORE = ['sql_db', 'nosql_db'] as const;
  * points off, so brute force (37× the cost) cannot PASS while a slightly pricier design loses a few.
  */
 export const F1_TARGETS = { p99: 80, availability: 99.9, cheapStarUsd: 3_800, capUsd: 4_500, capMaxPenalty: 30 } as const;
+/**
+ * AD-159: a phone pays the radio leg (AD-157) on every request, which no design can remove. With a Mobile App in the
+ * drawing the p99 target is the same server-side speed plus that leg: 80 + 40 ms. With only the browser, 80 ms.
+ */
+export const F1_P99_MOBILE = F1_TARGETS.p99 + MOBILE_RADIO_RTT_MS;
 const F1_WORKLOAD = { totalRps: 12_800, readRatio: 91 } as const;
+
+/** p99 within 80 ms, or within 80 + the radio leg when a Mobile App sends traffic (AD-159). */
+const p99Goal: Predicate = {
+  kind: 'any',
+  of: [
+    { kind: 'metric', metric: 'p99', cmp: 'lte', value: F1_TARGETS.p99 },
+    { kind: 'all', of: [{ kind: 'has', type: 'client_mobile' }, { kind: 'metric', metric: 'p99', cmp: 'lte', value: F1_P99_MOBILE }] },
+  ],
+};
+const P99_TEXT_PT = `p99 ≤ ${F1_TARGETS.p99} ms (${F1_P99_MOBILE} ms com Mobile App: o trecho de rádio do celular custa ${MOBILE_RADIO_RTT_MS} ms)`;
+export const F1_P99_TEXT_EN = `p99 ≤ ${F1_TARGETS.p99} ms (${F1_P99_MOBILE} ms with a Mobile App: the phone's radio leg costs ${MOBILE_RADIO_RTT_MS} ms)`;
 
 const hold: Predicate = {
   kind: 'all',
   of: [
     { kind: 'metric', metric: 'capacityFactor', cmp: 'gte', value: 1 },
-    { kind: 'metric', metric: 'p99', cmp: 'lte', value: F1_TARGETS.p99 },
+    p99Goal,
     { kind: 'metric', metric: 'availability', cmp: 'gte', value: F1_TARGETS.availability },
   ],
 };
@@ -68,7 +85,7 @@ export const F1_PROBLEM: ProblemDefinition = {
   metrics: { dau: 100_000_000, readRps: 11_648, writeRps: 1_152, readWriteRatio: '10:1', storageGb: 90_000 },
   constraints: [
     '100 milhões de links novos por dia, cada um lido ~10 vezes',
-    'Redirecionamento com p99 ≤ 80 ms',
+    `Redirecionamento com ${P99_TEXT_PT}`,
     'Disponibilidade ≥ 99,9\u00a0%',
     'Código curto com no máximo 7 caracteres, sem colisão',
     'Links guardados por 5 anos (~90 TB)',
@@ -83,7 +100,7 @@ export const F1_PROBLEM: ProblemDefinition = {
     nonFunctional: [
       '100 milhões de links novos por dia (~1.160 escritas/s)',
       '10 leituras por escrita (~11.600 leituras/s)',
-      'Redirecionamento com p99 ≤ 80 ms',
+      `Redirecionamento com ${P99_TEXT_PT}`,
       'Disponibilidade ≥ 99,9\u00a0%',
       'Código com no máximo 7 caracteres',
     ],
@@ -187,13 +204,13 @@ export const F1_MISSION: Mission = {
   workload: { ...F1_WORKLOAD },
   objective: {
     text: t(
-      `Aguentar 12.800 RPS (91\u00a0% leitura) com p99 ≤ ${F1_TARGETS.p99} ms e disponibilidade ≥ 99,9\u00a0%.`,
-      `Hold 12,800 RPS (91% reads) with p99 ≤ ${F1_TARGETS.p99} ms and availability ≥ 99.9%.`,
+      `Aguentar 12.800 RPS (91\u00a0% leitura) com ${P99_TEXT_PT} e disponibilidade ≥ 99,9\u00a0%.`,
+      `Hold 12,800 RPS (91% reads) with ${F1_P99_TEXT_EN} and availability ≥ 99.9%.`,
     ),
     check: hold,
     gauges: [
       { metric: 'capacityFactor', cmp: 'gte', target: 1 },
-      { metric: 'p99', cmp: 'lte', target: F1_TARGETS.p99 },
+      { metric: 'p99', cmp: 'lte', target: F1_TARGETS.p99, mobileTarget: F1_P99_MOBILE },
       { metric: 'availability', cmp: 'gte', target: F1_TARGETS.availability },
     ],
   },
@@ -267,7 +284,7 @@ export const F1_MISSION: Mission = {
     {
       id: 'hold',
       title: t('Aguentar o link espalhado', 'Hold the viral link'),
-      howToKnow: t(`Na carga da missão: capacidade de sobra, p99 ≤ ${F1_TARGETS.p99} ms e disponibilidade ≥ 99,9\u00a0%.`, `At the mission load: spare capacity, p99 ≤ ${F1_TARGETS.p99} ms and availability ≥ 99.9%.`),
+      howToKnow: t(`Na carga da missão: capacidade de sobra, ${P99_TEXT_PT} e disponibilidade ≥ 99,9\u00a0%.`, `At the mission load: spare capacity, ${F1_P99_TEXT_EN} and availability ≥ 99.9%.`),
       check: hold,
       live: { text: t('Aguenta {maxRps} de {missionRps} RPS · gargalo: {bottleneck}', 'Holds {maxRps} of {missionRps} RPS · bottleneck: {bottleneck}') },
       hints: hints(
@@ -397,7 +414,7 @@ export const F1_MISSION: Mission = {
     nonFunctional: [
       { step: 'store' },
       { step: 'hold' },
-      { check: { kind: 'metric', metric: 'p99', cmp: 'lte', value: F1_TARGETS.p99 } },
+      { check: p99Goal },
       { check: { kind: 'metric', metric: 'availability', cmp: 'gte', value: F1_TARGETS.availability } },
       { step: 'store' },
     ],

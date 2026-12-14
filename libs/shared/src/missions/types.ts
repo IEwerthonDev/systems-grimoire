@@ -77,6 +77,8 @@ export interface MissionGauge {
   metric: MetricKey;
   cmp: Cmp;
   target: number;
+  /** Target when the drawing has a Mobile App (AD-159: the radio leg no design removes). */
+  mobileTarget?: number;
   on?: TypeSet;
 }
 

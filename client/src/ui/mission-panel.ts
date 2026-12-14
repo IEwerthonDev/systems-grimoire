@@ -283,7 +283,7 @@ export function mountMissionPanel(options: MissionPanelOptions): MissionPanel {
       const value = document.createElement('b');
       value.textContent = formatMetric(g.metric, st?.value ?? null, loc);
       const target = document.createElement('small');
-      target.textContent = `${CMP_SIGN[g.cmp]} ${formatMetric(g.metric, g.target, loc)}`;
+      target.textContent = `${CMP_SIGN[g.cmp]} ${formatMetric(g.metric, st?.target ?? g.target, loc)}`;
       box.append(label, value, target);
       gauges.append(box);
     });

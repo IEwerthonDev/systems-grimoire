@@ -1,5 +1,6 @@
 import type { ProblemCopy } from '../../schema/problem';
 import type { MissionId } from '../types';
+import { F1_P99_TEXT_EN } from './f1-url-shortener';
 
 /** English player-facing copy of the five v2 problems; Portuguese lives in each sheet's ProblemDefinition. */
 export const MISSION_PROBLEM_COPY_EN: Record<MissionId, ProblemCopy> = {
@@ -10,7 +11,7 @@ export const MISSION_PROBLEM_COPY_EN: Record<MissionId, ProblemCopy> = {
       "I'm the kingdom's Scribe. Scroll addresses are huge and nobody can pass them on. I want each one turned into a short seal that leads to the original address, and fast, even when a link spreads across the whole kingdom.",
     constraints: [
       '100 million new links a day, each read ~10 times',
-      'Redirect with p99 ≤ 80 ms',
+      `Redirect with ${F1_P99_TEXT_EN}`,
       'Availability ≥ 99.9%',
       'Short code of at most 7 characters, with no collisions',
       'Links kept for 5 years (~90 TB)',
@@ -20,7 +21,7 @@ export const MISSION_PROBLEM_COPY_EN: Record<MissionId, ProblemCopy> = {
       nonFunctional: [
         '100 million new links a day (~1,160 writes/s)',
         '10 reads per write (~11,600 reads/s)',
-        'Redirect with p99 ≤ 80 ms',
+        `Redirect with ${F1_P99_TEXT_EN}`,
         'Availability ≥ 99.9%',
         'Code of at most 7 characters',
       ],

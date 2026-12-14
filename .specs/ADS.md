@@ -1,7 +1,7 @@
 # Systems Grimoire — decisões ativas (ADs)
 
 Cada AD ativa é uma restrição. Uma linha por AD: a regra e onde ela é imposta. O texto completo de cada uma (e o porquê) está em [`history/STATE-ate-AD-127.md`](history/STATE-ate-AD-127.md); comentários de código que citam "STATE" apontam para lá.
-Próxima AD: AD-159. Registre aqui (uma linha) e, se precisar de prosa, numa seção `### AD-NNN` em [`STATE.md`](STATE.md).
+Próxima AD: AD-160. Registre aqui (uma linha) e, se precisar de prosa, numa seção `### AD-NNN` em [`STATE.md`](STATE.md).
 
 ## Arquitetura e processo
 
@@ -131,6 +131,7 @@ Próxima AD: AD-159. Registre aqui (uma linha) e, se precisar de prosa, numa se�
 - AD-156 — Escrita invalida cache: carga ganha `updatePct` (0–100, padrão 0 = escrita só cria registro novo; campo "Escritas que alteram chaves lidas (%)" no painel de carga). No cache ao lado (cache-aside) cada alteração de chave lida apaga a entrada e a próxima leitura erra: acerto × `1 ÷ (1 + x)`, x = `updatePct` × escritas ÷ leituras (tantas alterações quanto leituras = metade). Cache em série (write-through) atualiza no lugar e não perde acerto. Derivado por cache em `cacheWorkloadFor` (normalize e Inspetor usam o mesmo). Missões não mudam (nenhuma define `updatePct`); ruleset `v3` ignora (`simulation/runes-audit.test.ts`).
 - AD-157 — Mobile App paga o trecho de rádio: `MOBILE_RADIO_RTT_MS` (40 ms, 4G) somado à primeira seta de quem sai do celular (70 ms em vez de 30 ms do navegador no cabo), do p50 ao p99; CDN perto do usuário encurta a ida pela internet, não o rádio. Recalibrado: estrela "Leitura de raio" da M2 pede p99 de leitura ≤ 80 + 40 = 120 ms (`M2_TARGETS.fastReadP99`), a mesma velocidade no servidor de antes. Metas principais de M1 (200), M2 (150) e D1 (300) seguem folgadas com as referências (≤ 120 ms). Ruleset `v3` mantém o RTT do navegador (`mobileRadio` desligado) (`simulation/runes-audit.test.ts`).
 - AD-158 — Load Balancer gerenciado não é SPOF: o provedor já o roda em várias zonas (99,99 % no motor, réplicas não somam), então o juiz não aponta `SPOF` nele com 1 réplica; o balanceador que você roda (Reverse Proxy) continua SPOF sozinho (AD-154). Estrela `no-spof` da F1 reescrita: "Balanceador redundante ou gerenciado e nenhum ponto único" (LB ou Reverse Proxy na frente do App Server e nenhum `SPOF` em LB, proxy, app, cache e bancos); a referência ok (LB gerenciado, 10 apps, SQL com réplicas) passa a ganhá-la. Ruleset `v3` mantém o SPOF no LB (as ofertas leem os achados) (`simulation/runes-audit.test.ts`, `missions/f1-no-spof-bonus.test.ts`).
+- AD-159 — F1 com Mobile App: a meta de p99 é 80 ms só com navegador e `F1_P99_MOBILE` = 80 + `MOBILE_RADIO_RTT_MS` quando o desenho tem Mobile App (o trecho de rádio da AD-157 nenhum desenho tira). Vale no objetivo (predicado `any` + `MissionGauge.mobileTarget`, o painel mostra a meta efetiva), no passo `hold` e na cláusula de p99 do contrato; textos da meta e do requisito sugerido em PT e EN explicam os 40 ms do rádio. Só web: nada muda (`missions/f1-mobile-p99.test.ts`).
 
 ## Fora do índice (superseded)
 

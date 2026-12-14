@@ -372,9 +372,11 @@ export function evaluateMission(mission: Mission, graph: ArchitectureGraph, loca
     const r = ctx.check(step.check);
     return { id: step.id, done: r.ok, live: fillLive(ctx, step.live, r.value, locale) };
   });
+  const hasMobile = normalized.nodes.some((n) => n.type === 'client_mobile');
   const gauges = mission.objective.gauges.map((g) => {
     const value = ctx.metric(g.metric, g.on);
-    return { metric: g.metric, value, target: g.target, ok: value != null && compare(value, g.cmp, g.target) };
+    const target = hasMobile && g.mobileTarget != null ? g.mobileTarget : g.target;
+    return { metric: g.metric, value, target, ok: value != null && compare(value, g.cmp, target) };
   });
   const objectiveDone = ctx.check(mission.objective.check).ok && gauges.every((g) => g.ok);
   const result: MissionEvaluation = {
