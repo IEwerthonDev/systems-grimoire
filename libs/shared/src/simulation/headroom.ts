@@ -2,6 +2,7 @@ import type { ArchitectureGraph, SimulationSettings } from '../schema/architectu
 import { normalizeGraph, resolveIngressRps } from '../schema/normalize-graph';
 import { evaluateSimulation, type SimulationEvaluation } from './evaluate-simulation';
 import { MAX_INGRESS_RPS } from './traffic-scale';
+import { waitsAtLimit } from './traffic-flow';
 
 export interface Headroom {
   /** Highest ingress the design serves without any node above capacity. */
@@ -12,6 +13,21 @@ export interface Headroom {
   /** First node to saturate as load grows. */
   bottleneckId: string | null;
   bottleneckLabel: string | null;
+  /**
+   * AD-161: a waiting room (Rate Limiter with `overflow: 'wait'`, AD-146) accepts up to `maxRps` but lets through only
+   * its limit; the rest waits in line. The one with the lowest limit below `maxRps`, so the HUD can say both numbers.
+   */
+  waitingRoom?: { id: string; label: string; passRps: number };
+}
+
+function waitingRoomOf(graph: ArchitectureGraph, maxRps: number): Headroom['waitingRoom'] {
+  let best: Headroom['waitingRoom'];
+  for (const node of graph.nodes) {
+    const limit = waitsAtLimit(node);
+    if (limit === null || limit >= maxRps || (best && best.passRps <= limit)) continue;
+    best = { id: node.id, label: node.label || node.type, passRps: limit };
+  }
+  return best;
 }
 
 const SEARCH_STEPS = 28;
@@ -62,7 +78,15 @@ export function findHeadroom(graph: ArchitectureGraph): Headroom | null {
   let high = 1;
   while (!saturated(evaluateSimulation(withIngress(normalized, high)))) {
     if (high >= CEILING_RPS) {
-      return { maxRps: CEILING_RPS, currentRps, factor: CEILING_RPS / Math.max(currentRps, 1), bottleneckId: null, bottleneckLabel: null };
+      const waitingRoom = waitingRoomOf(normalized, CEILING_RPS);
+      return {
+        maxRps: CEILING_RPS,
+        currentRps,
+        factor: CEILING_RPS / Math.max(currentRps, 1),
+        bottleneckId: null,
+        bottleneckLabel: null,
+        ...(waitingRoom ? { waitingRoom } : {}),
+      };
     }
     low = high;
     high = Math.min(high * 4, CEILING_RPS);
@@ -77,11 +101,13 @@ export function findHeadroom(graph: ArchitectureGraph): Headroom | null {
   const bottleneckId = hottest(normalized, atLimit);
   const node = normalized.nodes.find((n) => n.id === bottleneckId);
   const maxRps = Math.floor(low);
+  const waitingRoom = waitingRoomOf(normalized, maxRps);
   return {
     maxRps,
     currentRps,
     factor: Math.round((maxRps / Math.max(currentRps, 1)) * 100) / 100,
     bottleneckId,
     bottleneckLabel: node?.label ?? node?.type ?? null,
+    ...(waitingRoom ? { waitingRoom } : {}),
   };
 }

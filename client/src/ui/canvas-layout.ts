@@ -1,3 +1,4 @@
+import type { Headroom } from '@sdq/shared';
 import type { SessionHeader } from './session-header';
 import { getLocale, LOCALE_CHANGE_EVENT } from '../i18n/locale';
 import { t, tReplace } from '../i18n/t';
@@ -76,6 +77,8 @@ export interface CapacityReadout {
   missionRps?: number | null;
   /** The cost check's own verdict at the mission load, when there is one (wins over maxRps). */
   missionOk?: boolean | null;
+  /** AD-161: a waiting room accepts up to maxRps but lets only `passRps` through; the rest waits in line. */
+  waitingRoom?: { label: string; passRps: number; isBottleneck: boolean } | null;
 }
 
 export interface CanvasLayout {
@@ -138,6 +141,12 @@ export function formatRpsNumber(rps: number, locale: string): string {
   }).format(Math.round(rps));
 }
 
+/** AD-161: the waiting room of a headroom, as the capacity readout shows it. */
+export function waitingRoomReadout(headroom: Pick<Headroom, 'waitingRoom' | 'bottleneckId'>): CapacityReadout['waitingRoom'] {
+  const room = headroom.waitingRoom;
+  return room ? { label: room.label, passRps: room.passRps, isBottleneck: room.id === headroom.bottleneckId } : null;
+}
+
 /** Text of the capacity readout next to the traffic slider ("Aguenta até N RPS; gargalo: X"). */
 export function capacityText(readout: CapacityReadout, locale: string): { text: string; over: boolean } {
   if (readout.maxRps == null) {
@@ -150,6 +159,21 @@ export function capacityText(readout: CapacityReadout, locale: string): { text: 
     };
   }
   const rps = formatRpsNumber(readout.maxRps, locale);
+  const room = readout.waitingRoom;
+  if (room) {
+    const key = readout.ceiling || !readout.bottleneck
+      ? 'canvas.capacity.waitingRoomCeiling'
+      : room.isBottleneck
+        ? 'canvas.capacity.waitingRoomSelf'
+        : 'canvas.capacity.waitingRoom';
+    const base = t(key)
+      .replace('{rps}', rps)
+      .replace('{pass}', formatRpsNumber(room.passRps, locale))
+      .replace('{room}', room.label)
+      .replace('{node}', readout.bottleneck ?? '');
+    const over = !readout.ceiling && readout.currentRps > readout.maxRps;
+    return { text: over ? `${t('canvas.capacity.over')} ${base}` : base, over };
+  }
   if (readout.ceiling || !readout.bottleneck) {
     return { text: t('canvas.capacity.ceiling').replace('{rps}', rps), over: false };
   }

@@ -338,6 +338,26 @@ describe('capacityText', () => {
     setLocale('pt-BR');
   });
 
+  it('AD-161: com sala de espera, diz quanto aceita e quanto deixa passar (PT e EN)', () => {
+    setLocale('pt-BR');
+    const self = { maxRps: 49_999, currentRps: 5000, bottleneck: 'Rate Limiter', waitingRoom: { label: 'Rate Limiter', passRps: 2500, isBottleneck: true } };
+    expect(capacityText(self, 'pt-BR').text).toBe(
+      'A sala de espera (Rate Limiter) aceita até 49.999 RPS, mas só deixa passar 2.500 RPS; o resto espera na fila.',
+    );
+    const other = { maxRps: 30_000, currentRps: 5000, bottleneck: 'Load Balancer', waitingRoom: { label: 'Fila de login', passRps: 2500, isBottleneck: false } };
+    expect(capacityText(other, 'pt-BR').text).toBe(
+      'Aceita até 30.000 RPS (gargalo: Load Balancer), mas a sala de espera (Fila de login) só deixa passar 2.500 RPS; o resto espera na fila.',
+    );
+    setLocale('en');
+    expect(capacityText(self, 'en').text).toBe(
+      'The waiting room (Rate Limiter) accepts up to 49,999 RPS but only lets 2,500 RPS through; the rest waits in line.',
+    );
+    expect(capacityText(other, 'en').text).toBe(
+      'Accepts up to 30,000 RPS (bottleneck: Load Balancer), but the waiting room (Fila de login) only lets 2,500 RPS through; the rest waits in line.',
+    );
+    setLocale('pt-BR');
+  });
+
   it('a design saturated at any load reads as over capacity, never "até 0 RPS"', () => {
     setLocale('pt-BR');
     const r = capacityText({ maxRps: 0, currentRps: 500, bottleneck: 'Fila' }, 'pt-BR');

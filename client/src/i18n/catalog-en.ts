@@ -738,6 +738,9 @@ export type UiStringKey =
   | 'canvas.capacity.over'
   | 'canvas.capacity.ceiling'
   | 'canvas.capacity.empty'
+  | 'canvas.capacity.waitingRoom'
+  | 'canvas.capacity.waitingRoomSelf'
+  | 'canvas.capacity.waitingRoomCeiling'
   | 'canvas.panels'
   | 'canvas.panelClose'
   | 'canvas.more'
@@ -1367,6 +1370,9 @@ export const CATALOG_EN: UiCatalog = {
   'canvas.capacity.over': "Over capacity.",
   'canvas.capacity.ceiling': "Holds more than {rps} RPS.",
   'canvas.capacity.empty': "Connect components to see how much traffic the design holds.",
+  'canvas.capacity.waitingRoom': "Accepts up to {rps} RPS (bottleneck: {node}), but the waiting room ({room}) only lets {pass} RPS through; the rest waits in line.",
+  'canvas.capacity.waitingRoomSelf': "The waiting room ({room}) accepts up to {rps} RPS but only lets {pass} RPS through; the rest waits in line.",
+  'canvas.capacity.waitingRoomCeiling': "Accepts more than {rps} RPS, but the waiting room ({room}) only lets {pass} RPS through; the rest waits in line.",
   'canvas.panels': "Panels",
   'canvas.panelClose': "Collapse panels",
   'canvas.more': "More actions",

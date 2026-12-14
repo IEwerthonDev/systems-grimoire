@@ -119,7 +119,7 @@ import {
   missionSimulationFix,
   promisedSlo,
 } from './mission-contract';
-import { capacityText, mountCanvasLayout, setZoomReadout, type CanvasLayout, type CanvasLeftPanel, type CanvasPanelTab, type CanvasTabId } from '../ui/canvas-layout';
+import { capacityText, mountCanvasLayout, waitingRoomReadout, setZoomReadout, type CanvasLayout, type CanvasLeftPanel, type CanvasPanelTab, type CanvasTabId } from '../ui/canvas-layout';
 import { bindCanvasShortcuts, mountShortcutsDialog, type CanvasMode } from '../ui/canvas-shortcuts';
 import { mountCommandPalette, type CanvasCommand } from '../ui/command-palette';
 import { effectivePalette, setPalette, surprisePalette } from '../theme/palette-preference';
@@ -843,6 +843,7 @@ export function mountPhaseNavigation(
               ceiling: headroom.bottleneckId === null,
               missionRps,
               missionOk,
+              waitingRoom: waitingRoomReadout(headroom),
             }
           : { maxRps: null, currentRps: 0, bottleneck: null },
       );
@@ -1537,6 +1538,7 @@ export function mountPhaseNavigation(
                       currentRps: headroom.currentRps,
                       bottleneck: headroom.bottleneckLabel ?? (headroom.bottleneckId ? componentDisplayName(headroom.bottleneckId) : null),
                       ceiling: headroom.bottleneckId === null,
+                      waitingRoom: waitingRoomReadout(headroom),
                     },
                     getLocale(),
                   ).text

@@ -423,6 +423,7 @@ export function evaluateSimulationWith(graph: ArchitectureGraph, chaos: ChaosCon
     dnsCached: flowOptions.dnsCached,
     authChecks: flowOptions.authChecks,
     mobileRadio: sim.engineRules !== 'v3',
+    waitingRoomWait: sim.engineRules !== 'v3',
     legacyServerless: flowOptions.legacyServerless,
   });
   const evaluatePaths = (flow: FlowResult, attempts: Record<string, number>) => {

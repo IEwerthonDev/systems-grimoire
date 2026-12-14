@@ -47,3 +47,25 @@ describe('headroom', () => {
     expect(sim.edgeRps['app-cache']).toBe(500);
   });
 });
+
+describe('headroom com sala de espera (AD-161)', () => {
+  const room = (overflow: 'wait' | 'reject'): ArchitectureGraph => ({
+    nodes: [
+      n('mobile', 'client_mobile'),
+      n('rl', 'rate_limiter', { label: 'Rate Limiter', config: { kind: 'rate_limiter', algorithm: 'token_bucket', limitPerSec: 2500, scope: 'global', overflow } }),
+      n('app', 'app_server', { replicas: 2 }),
+    ],
+    edges: [e('mobile', 'rl'), e('rl', 'app')],
+    simulation: { running: true, speed: 1, traffic: 1, rps: 5000, readRatio: 80 },
+  });
+
+  it('a capacidade é a de aceitar, e a sala de espera diz quanto deixa passar', () => {
+    const h = findHeadroom(room('wait'))!;
+    expect(h.maxRps).toBeGreaterThan(2500);
+    expect(h.waitingRoom).toEqual({ id: 'rl', label: 'Rate Limiter', passRps: 2500 });
+  });
+
+  it('sem sala de espera (429), não há o que deixar passar à parte', () => {
+    expect(findHeadroom(room('reject'))!.waitingRoom).toBeUndefined();
+  });
+});

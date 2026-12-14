@@ -35,6 +35,7 @@ import {
   isIdempotentWriter,
   legitServedFraction,
   roleOf,
+  waitsAtLimit,
   writeThroughStores,
   type FlowContext,
   type NodeFlow,
@@ -74,6 +75,8 @@ export interface PathInputs {
   authChecks?: boolean;
   /** A Mobile App pays the radio leg on top of the client RTT (AD-157). Off in ruleset v3. */
   mobileRadio?: boolean;
+  /** Waiting in a waiting room's line (AD-146) is latency for whoever goes through it (AD-161). Off in ruleset v3. */
+  waitingRoomWait?: boolean;
 }
 
 /** Window over which a growing backlog is measured (the lag shown on the queue after one minute). */
@@ -477,6 +480,12 @@ export function createPathEvaluator(inputs: PathInputs) {
       }
       default:
         dist = own;
+    }
+
+    // AD-161: everyone who enters a waiting room with a line waits behind it (FIFO) before going on.
+    if (inputs.waitingRoomWait && waitsAtLimit(node) !== null) {
+      const flow = inputs.flows[node.id]!;
+      if (flow.backlogGrowthRps > 0) dist = sequence(point(queueLagSecondsOf(flow) * 1000), dist);
     }
 
     if (roleOf(node) === 'source') {
