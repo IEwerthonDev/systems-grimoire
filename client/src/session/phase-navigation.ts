@@ -135,6 +135,7 @@ import { getComponentMeta, getComponentsByCategory, runeShownIn, type ComponentC
 import { componentDisplayName } from '@sdq/shared';
 import { t, tReplace } from '../i18n/t';
 import { wireShareButton } from '../share/share-button';
+import { createImportButton, createVideoButton, openImportDialog, startVideoExport, type ImportButtonOptions, type VideoButtonOptions } from '../export/studio-actions';
 import { bindAbandonTracking, track } from '../analytics/track';
 import {
   advancePhase,
@@ -1727,6 +1728,29 @@ export function mountPhaseNavigation(
     const point = placeNearSelection() ?? visibleCenterOf(target, isPhoneLayout() ? palette.root : null);
     dispatchPalettePlace(target, type, point.clientX, point.clientY, 'tap');
   };
+  const importOptions: ImportButtonOptions = {
+    host: shell,
+    getGraph,
+    applyGraph: (graph) => {
+      if (blueprint) blueprint.setGraph(graph);
+      else setGraph(graph);
+    },
+    beforeOpen: () => canvasLayoutRef.current?.closeMenu(),
+  };
+  const videoOptions: VideoButtonOptions = {
+    host: shell,
+    problemId,
+    getGraph,
+    getMissionTitle: () => (isSandbox ? null : localizeProblem(problem, getLocale()).title),
+  };
+  /* AD-173: o import só no Laboratório (todas as runas abertas, nada valendo nota); AD-175: o vídeo onde houver desenho, fora do Ultimato */
+  const importBtn = isSandbox && !isRogue ? createImportButton(importOptions) : null;
+  const videoBtn = isRogue ? null : createVideoButton(videoOptions);
+  const labelStudio = (): void => {
+    if (importBtn) importBtn.textContent = t('infraImport.button');
+    if (videoBtn && videoBtn.getAttribute('aria-busy') !== 'true') videoBtn.textContent = t('video.button');
+  };
+  window.addEventListener(LOCALE_CHANGE_EVENT, labelStudio);
   const commandList = (): CanvasCommand[] => {
     const running = getGraph().simulation?.running ?? false;
     const locked = blueprint?.isLocked?.() ?? false;
@@ -1755,6 +1779,10 @@ export function mountPhaseNavigation(
         run: () => canvasLayoutRef.current?.setPanelOpen(!canvasLayoutRef.current.isPanelOpen()),
       },
       { id: 'shortcuts', group: 'action', label: t('cmd.shortcuts'), keys: '?', run: () => shortcutsDialog.open() },
+      ...(importBtn
+        ? [{ id: 'import-yaml', group: 'action' as const, label: t('infraImport.cmd'), keywords: 'yaml compose manifesto manifest importar import contêiner container deployment ingress', run: () => openImportDialog(importOptions), disabled: locked }]
+        : []),
+      ...(videoBtn ? [{ id: 'video-export', group: 'action' as const, label: t('video.cmd'), keywords: 'vídeo video shorts reels vertical exportar export 9:16', run: () => startVideoExport(videoBtn, videoOptions) }] : []),
       ...PALETTE_IDS.map(
         (id): CanvasCommand => ({
           id: `palette-${id}`,
@@ -1800,6 +1828,8 @@ export function mountPhaseNavigation(
       ...(isSandbox ? [] : [{ element: problemMenuBtn, phoneOnly: true }]),
       { element: versionsMenuBtn, phoneOnly: true },
       ...(isRogue ? [] : [{ element: shareBtn }]),
+      ...(videoBtn ? [{ element: videoBtn }] : []),
+      ...(importBtn ? [{ element: importBtn }] : []),
       { element: settingsPanel.root },
       { element: introLink },
     ],
@@ -2575,6 +2605,7 @@ export function mountPhaseNavigation(
       incidentLive?.destroy();
       incidentSetup?.destroy();
       window.removeEventListener(LOCALE_CHANGE_EVENT, labelVersions);
+      window.removeEventListener(LOCALE_CHANGE_EVENT, labelStudio);
       simControls.destroy();
       palette.destroy();
       settingsPanel.root.remove();
