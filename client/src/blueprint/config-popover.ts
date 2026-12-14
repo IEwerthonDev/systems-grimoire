@@ -25,6 +25,7 @@ import {
   type NotificationConfig,
   type ObjectStorageConfig,
   type OutboxConfig,
+  type GameServerConfig,
   type OutboxMode,
   type PartitioningStrategy,
   type RateLimitAlgorithm,
@@ -45,6 +46,13 @@ import {
   computeMonthlyCostUsd,
   computeRpsPerReplica,
   DEFAULT_VCPU,
+  GAME_CPU_MS_PER_PLAYER_TICK,
+  GAME_TICK_RATES,
+  MAX_PLAYERS_PER_MATCH,
+  MIN_PLAYERS_PER_MATCH,
+  gameMatchesPerReplica,
+  gamePlayersPerReplica,
+  gameTickWaitMs,
   percent1,
   VCPU_SIZES,
   type CacheWorkload,
@@ -73,7 +81,7 @@ export interface ConfigPopover {
 
 const STRATEGIES: PartitioningStrategy[] = ['hash', 'range', 'geographic', 'list'];
 const CACHE_EVICTIONS: CacheEviction[] = ['lru', 'lfu', 'ttl'];
-const LB_ALGORITHMS: LbAlgorithm[] = ['round_robin', 'least_conn', 'ip_hash'];
+const LB_ALGORITHMS: LbAlgorithm[] = ['round_robin', 'least_conn', 'ip_hash', 'session'];
 const MQ_DURABILITIES: MqDurability[] = ['memory', 'disk'];
 const DELIVERY_GUARANTEES: DeliveryGuarantee[] = [
   'at_most_once',
@@ -1056,6 +1064,50 @@ function renderConfigFields(
         format: (v) => `${v}s`,
         onChange: (dedupeWindowSec) => patch({ dedupeWindowSec }),
       });
+      break;
+    }
+    case 'game_server': {
+      let cfg: GameServerConfig = { ...config };
+      const patch = (patch: Partial<GameServerConfig>): void => {
+        cfg = { ...cfg, ...patch };
+        onConfigChange(cfg);
+        readout?.set(perReplicaText(), perReplicaHint());
+      };
+      const fmt = (n: number, digits = 0) => n.toLocaleString(getLocale() === 'en' ? 'en-US' : 'pt-BR', { maximumFractionDigits: digits });
+      const perReplicaText = () =>
+        t('config.gameMatches.value').replace('{matches}', fmt(gameMatchesPerReplica(cfg))).replace('{players}', fmt(gamePlayersPerReplica(cfg)));
+      const perReplicaHint = () =>
+        t('config.gameMatches.hint')
+          .replace('{ms}', fmt(GAME_CPU_MS_PER_PLAYER_TICK, 2))
+          .replace('{wait}', `${fmt(gameTickWaitMs(cfg.tickRate), 1)} ms`)
+          .replace('{usd}', String(computeMonthlyCostUsd(cfg.vcpu)));
+      let readout: { set(value: string, hint: string): void } | null = null;
+      appendSelectField(root, {
+        label: t('config.tickRate'),
+        testId: 'config-game-tick',
+        value: String(cfg.tickRate),
+        options: GAME_TICK_RATES.map(String),
+        labelKey: (v) => t('config.tickRate.option').replace('{n}', v),
+        onChange: (v) => patch({ tickRate: Number(v) }),
+      });
+      appendRangeField(root, {
+        label: t('config.playersPerMatch'),
+        testId: 'config-game-players',
+        min: MIN_PLAYERS_PER_MATCH,
+        max: MAX_PLAYERS_PER_MATCH,
+        value: cfg.playersPerMatch,
+        onChange: (playersPerMatch) => patch({ playersPerMatch }),
+      });
+      appendSelectField(root, {
+        label: t('config.vcpu'),
+        testId: 'config-game-vcpu',
+        value: String(cfg.vcpu),
+        options: VCPU_SIZES.map(String),
+        labelKey: (v) => t('config.vcpu.option').replace('{n}', v),
+        onChange: (v) => patch({ vcpu: Number(v) }),
+      });
+      readout = appendReadout(root, { label: t('config.gameMatches.result'), testId: 'config-game-per-replica', value: perReplicaText(), hint: perReplicaHint() });
+      appendHint(root, t('config.gameServer.hint'), 'config-game-hint');
       break;
     }
     case 'outbox': {

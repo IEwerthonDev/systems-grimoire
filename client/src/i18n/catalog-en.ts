@@ -464,6 +464,7 @@ export type UiStringKey =
   | 'config.lbAlgorithm.round_robin'
   | 'config.lbAlgorithm.least_conn'
   | 'config.lbAlgorithm.ip_hash'
+  | 'config.lbAlgorithm.session'
   | 'config.limitPerSec'
   | 'config.rateLimitAlgorithm.token_bucket'
   | 'config.rateLimitAlgorithm.sliding_window'
@@ -516,6 +517,13 @@ export type UiStringKey =
   | 'config.vcpu.option'
   | 'config.rpsPerReplica.result'
   | 'config.rpsPerReplica.hint'
+  | 'config.tickRate'
+  | 'config.tickRate.option'
+  | 'config.playersPerMatch'
+  | 'config.gameMatches.result'
+  | 'config.gameMatches.value'
+  | 'config.gameMatches.hint'
+  | 'config.gameServer.hint'
   | 'config.concurrency'
   | 'config.concurrency.hint'
   | 'config.dlq'
@@ -1041,7 +1049,7 @@ export const CATALOG_EN: UiCatalog = {
   'config.partitionCount': 'Partition count',
   'config.fanOut': 'Fan-out limit',
   'config.fanOut.hint': 'Most recipients one message reaches. A limit adds no throughput: the gateway delivers a fixed number of messages per second per replica.',
-  'config.lbAlgorithm.hint': 'No algorithm creates capacity. least_conn only trims the tail when one instance is slow.',
+  'config.lbAlgorithm.hint': 'No algorithm creates capacity. least_conn only trims the tail when one instance is slow. In front of a Game Server, only By session keeps a match on one replica.',
   'config.keySkew.hint': 'Share on the hot shard = 1/S + skew × (1 − 1/S). Under skew, each extra shard gives less.',
   'config.kafkaPartitions.hint': 'Workers in parallel = min(workers, partitions). Past that, replicas sit idle.',
   'config.algorithm': 'Algorithm',
@@ -1093,6 +1101,7 @@ export const CATALOG_EN: UiCatalog = {
   'config.lbAlgorithm.round_robin': 'Round robin',
   'config.lbAlgorithm.least_conn': 'Least connections',
   'config.lbAlgorithm.ip_hash': 'IP hash',
+  'config.lbAlgorithm.session': 'By session (matchmaker)',
   'config.limitPerSec': 'Limit per second',
   'config.rateLimitAlgorithm.token_bucket': 'Token bucket',
   'config.rateLimitAlgorithm.sliding_window': 'Sliding window',
@@ -1145,6 +1154,13 @@ export const CATALOG_EN: UiCatalog = {
   'config.vcpu.option': '{n} vCPU',
   'config.rpsPerReplica.result': 'RPS per replica',
   'config.rpsPerReplica.hint': 'vCPU × 1000 ÷ {ms} ms of CPU per request. A bigger instance costs in proportion: ${usd}/month each.',
+  'config.tickRate': 'Ticks per second',
+  'config.tickRate.option': '{n} ticks/s',
+  'config.playersPerMatch': 'Players per match',
+  'config.gameMatches.result': 'Per replica',
+  'config.gameMatches.value': '{matches} matches · {players} players',
+  'config.gameMatches.hint': 'vCPU × 1000 ÷ (ticks × {ms} ms × players); a match never spans two machines. Each input waits half a tick: {wait}. ${usd}/month each.',
+  'config.gameServer.hint': 'The match lives in memory: a new replica only gets new matches, and one that falls takes its matches with it. In front of 2+ replicas, use a Load Balancer By session.',
   'config.concurrency': 'Concurrency',
   'config.concurrency.hint': 'Throughput per replica = concurrency ÷ job time (40 ms). 4 at a time is 100 jobs/s.',
   'config.dlq': 'Dead-letter queue',

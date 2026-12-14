@@ -131,7 +131,7 @@ import { mountDiagramView } from '../ui/diagram-view';
 import { componentUse } from '../ui/component-search';
 import { dispatchPalettePlace, PALETTE_DROP_EVENT, resolvePaletteDropTarget, visibleCenterOf } from '../ui/palette';
 import { juramentoGuard, lockedRefusal } from '../rogue/rogue-guards';
-import { getComponentMeta, getComponentsByCategory, type ComponentCategory, type ComponentType } from '@sdq/shared';
+import { getComponentMeta, getComponentsByCategory, runeShownIn, type ComponentCategory, type ComponentType } from '@sdq/shared';
 import { componentDisplayName } from '@sdq/shared';
 import { t, tReplace } from '../i18n/t';
 import { wireShareButton } from '../share/share-button';
@@ -628,9 +628,12 @@ export function mountPhaseNavigation(
     const r = card.getBoundingClientRect();
     return { clientX: r.right + 140, clientY: r.top + r.height / 2 };
   };
+  /* AD-165: Laboratório-only runes (Game Server) stay out of missions, the Interview and the Ultimato */
+  const showsRune = (type: ComponentType): boolean => runeShownIn(type, { sandbox: mode !== 'rogue' && (mode === 'sandbox' || problemId === SANDBOX_PROBLEM_ID) });
   const runeLock = mission ? missionRunes(mission.id, loadProgressState(options.storage)) : null;
   const palette = mountPalette(shell, {
     tier: 2,
+    hidden: (type) => !showsRune(type),
     dropTarget: options.canvas ?? undefined,
     onTapPlace: () => palette.close(),
     suggested: guidedMode ? [] : missionSuggestions(),
@@ -1727,7 +1730,7 @@ export function mountPhaseNavigation(
   const commandList = (): CanvasCommand[] => {
     const running = getGraph().simulation?.running ?? false;
     const locked = blueprint?.isLocked?.() ?? false;
-    const metas = [...getComponentsByCategory(2).values()].flat();
+    const metas = [...getComponentsByCategory(2).values()].flat().filter((m) => showsRune(m.type));
     const modeLabels: Record<CanvasMode, string> = {
       design: t('canvas.mode.design'),
       disaster: t('panel.chaos'),

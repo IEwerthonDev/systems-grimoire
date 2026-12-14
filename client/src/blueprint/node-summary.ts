@@ -141,6 +141,12 @@ export function configRows(node: ComponentNode): ConfigRow[] {
         row('config.outboxMode', t(`config.outboxMode.${c.mode}`)),
         ...(c.mode === 'polling' ? [row('config.pollIntervalMs', `${formatCount(c.pollIntervalMs)} ms`)] : []),
       ];
+    case 'game_server':
+      return [
+        row('config.tickRate', tReplace('config.tickRate.option', { n: c.tickRate })),
+        row('config.playersPerMatch', String(c.playersPerMatch)),
+        row('config.vcpu', `${c.vcpu} vCPU`),
+      ];
     default:
       return [];
   }

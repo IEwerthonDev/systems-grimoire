@@ -64,6 +64,8 @@ export interface MountPaletteOptions {
    * (CANVAS-V2 §1.1). Defaults to all.
    */
   openSchools?: 'all' | ((category: ComponentCategory) => boolean);
+  /** Types this Grimório leaves out altogether (Laboratório-only runes in missions and the Ultimato, AD-165). */
+  hidden?: (type: ComponentType) => boolean;
   /** Where Enter places a component: next to the selected node when there is one. */
   placeNear?: () => { clientX: number; clientY: number } | null;
   /**
@@ -506,7 +508,10 @@ export function mountPalette(
   options: MountPaletteOptions = {},
 ): PaletteHandle {
   const tier = options.tier ?? 1;
-  const grouped = getComponentsByCategory(tier);
+  const hidden = options.hidden;
+  const grouped = hidden
+    ? new Map([...getComponentsByCategory(tier)].map(([category, metas]) => [category, metas.filter((m) => !hidden(m.type))] as const))
+    : getComponentsByCategory(tier);
 
   injectPaletteStyles(document.head);
 
