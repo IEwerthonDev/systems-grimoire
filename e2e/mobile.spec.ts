@@ -107,14 +107,21 @@ test.describe('mobile canvas (MOBILE.md §6)', () => {
         simulation: bp.getGraph().simulation,
       });
     });
+    /* a medida da missão chega depois do desenho e a linha "segura N%" cresce o dock: o botão sobe ~30 px.
+       Clicar antes disso acertava às vezes o botão de Carga embaixo e a horda não começava. */
+    await expect(page.getByTestId('horde-life')).toBeVisible();
     await page.getByTestId('sim-start').click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __BLUEPRINT__: { getGraph(): { simulation?: { running?: boolean } } } }).__BLUEPRINT__.getGraph().simulation?.running)).toBe(true);
     const hp = page.getByTestId('node-hp-db');
     await expect(hp).toBeVisible();
     await expect(hp).toHaveAttribute('data-tone', 'hot');
-    const bar = await hp.locator('.sdq-node__hp-bar').boundingBox();
-    const card = await page.getByTestId('blueprint-node-db').boundingBox();
-    expect(bar!.height).toBeGreaterThanOrEqual(4);
-    expect(bar!.width).toBeGreaterThan(card!.width * 0.5);
+    /* barra e cartão medidos no mesmo quadro: um Enquadrar entre duas medidas mudaria o zoom de uma só */
+    const { bar, card } = await page.evaluate(() => {
+      const box = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+      return { bar: box('[data-testid="node-hp-db"] .sdq-node__hp-bar').toJSON() as DOMRect, card: box('[data-testid="blueprint-node-db"]').toJSON() as DOMRect };
+    });
+    expect(bar.height).toBeGreaterThanOrEqual(4);
+    expect(bar.width).toBeGreaterThan(card.width * 0.5);
   });
 
   test('no horizontal scroll, every control ≥ 44px and no interface text under 12px', { tag: '@smoke' }, async ({ page }) => {
