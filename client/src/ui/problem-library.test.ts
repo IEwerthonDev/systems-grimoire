@@ -238,9 +238,16 @@ describe('problem library UI', () => {
     const daily = q<HTMLButtonElement>('[data-testid="library-ultimatum-daily"]')!;
     expect(missionsCta.className).toBe(daily.className);
     expect(daily.className).toContain('sdq-btn--primary');
-    expect(missionsCta.textContent).toBe('Começar pelo tutorial');
+    expect(missionsCta.textContent).toBe('Ver as missões');
     missionsCta.click();
-    expect(onSelect).toHaveBeenLastCalledWith({ problemId: 'url-shortener', mode: 'study', guided: true });
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(q('[data-testid="library-mode-missions-all"]')).toBeNull();
+  });
+
+  it('first visit: the tutorial is offered once up top and once on its own card, not a third time in Missões', () => {
+    mountProblemLibrary(container, { onSelect: () => undefined, skipAuthUi: true, ultimatumEnabled: true }, storage);
+    const tutorialButtons = [...container.querySelectorAll<HTMLButtonElement>('button')].filter((b) => /tutorial/i.test(b.textContent ?? ''));
+    expect(tutorialButtons.map((b) => b.dataset.testid)).toEqual(['library-arena-play', 'problem-tutorial-url-shortener']);
   });
 
   it('AD-067: the Ultimato is open from the start, with nothing sealed; F2 no longer says it unlocks it', () => {

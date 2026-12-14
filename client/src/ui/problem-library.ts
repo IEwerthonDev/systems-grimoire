@@ -860,8 +860,9 @@ export function mountProblemLibrary(
     const acts = document.createElement('div');
     acts.className = 'sdq-library__acts';
     let cta: HTMLButtonElement;
-    if (current?.problem.isTutorial && firstVisit) {
-      cta = actionButton('library-mode-missions-cta', tl('modes.missions.tutorial'), () => select({ problemId: current.id, mode: 'study', guided: true }), { primary: true });
+    const tutorialUpTop = Boolean(current?.problem.isTutorial && firstVisit);
+    if (tutorialUpTop) {
+      cta = actionButton('library-mode-missions-cta', tl('modes.missions.review'), showTrail, { primary: true });
     } else if (current) {
       cta = actionButton('library-mode-missions-cta', tl('modes.missions.play'), () => select({ problemId: current.id, mode: 'study' }), {
         primary: true,
@@ -872,7 +873,7 @@ export function mountProblemLibrary(
     }
     acts.append(cta);
     const parts: HTMLElement[] = [h, blurb, meta, acts];
-    if (current) {
+    if (current && !tutorialUpTop) {
       const all = document.createElement('button');
       all.type = 'button';
       all.className = 'sdq-library__modelink';
