@@ -446,3 +446,20 @@ export {
 } from './share/canvas-notes';
 export type { CanvasNote, CanvasNoteAnchor, CanvasNotesParse, NoteBlock, NoteBox, NoteInline } from './share/canvas-notes';
 export { REAL_BRANDS, REAL_BRAND_GENERIC, mentionsRealBrand, neutralizeRealBrands, realBrandsInstruction } from './i18n/real-brands';
+export {
+  cleanDuelName,
+  compareDuel,
+  computeDuelScore,
+  DUEL_BOARD_TOP,
+  DUEL_MAX_RESPONSES,
+  DUEL_NAME_MAX_CHARS,
+  duelMetricWinners,
+  duelWinner,
+  isDuelProblemId,
+  parseDuelBody,
+  parseDuelEntry,
+  parseStoredDuel,
+  rankDuelEntries,
+} from './share/duel';
+export type { DuelBodyParse, DuelEntry, DuelScore, DuelSide, StoredDuel } from './share/duel';
+export * from './interview';
