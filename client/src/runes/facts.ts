@@ -6,7 +6,10 @@ import {
   COMPUTE_USD_PER_VCPU_MONTH,
   DEFAULT_CLIENT_RTT_MS,
   DEFAULT_VCPU,
+  AUTH_LOGIN_SHARE,
+  AUTH_SECONDS_BETWEEN_REQUESTS,
   DNS_LOOKUP_SHARE,
+  jwtAuthShare,
   SERVERLESS_CONCURRENCY_LIMIT,
   INTRA_DC_HOP_MS,
   NOSQL_REPLICATION_FACTOR,
@@ -123,6 +126,10 @@ export function engineFacts(locale: RuneLocale): Record<string, string> {
     skewShards: n(effectiveShards(4, 0.5), 1),
     dnsLookupPct: pct(locale, DNS_LOOKUP_SHARE, 0),
     serverlessLimit: n(SERVERLESS_CONCURRENCY_LIMIT),
+    authLoginPct: pct(locale, AUTH_LOGIN_SHARE, 1),
+    authEverySec: `${n(AUTH_SECONDS_BETWEEN_REQUESTS)} s`,
+    authJwtPct: pct(locale, jwtAuthShare(3600), 2),
+    authJwt60Pct: pct(locale, jwtAuthShare(60), 0),
   };
 }
 

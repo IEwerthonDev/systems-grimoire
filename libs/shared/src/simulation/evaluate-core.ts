@@ -402,6 +402,7 @@ export function evaluateSimulationWith(graph: ArchitectureGraph, chaos: ChaosCon
     boundedQueues: effects?.boundedQueues ?? false,
     queuesPush: sim.engineRules === 'v3',
     dnsCached: sim.engineRules !== 'v3',
+    authChecks: sim.engineRules !== 'v3',
     legacyServerless: sim.engineRules === 'v3',
   };
   const noFailover = blindLoadBalancerTargets(normalized);
@@ -420,6 +421,7 @@ export function evaluateSimulationWith(graph: ArchitectureGraph, chaos: ChaosCon
     attempts,
     queuesPush: flowOptions.queuesPush,
     dnsCached: flowOptions.dnsCached,
+    authChecks: flowOptions.authChecks,
     legacyServerless: flowOptions.legacyServerless,
   });
   const evaluatePaths = (flow: FlowResult, attempts: Record<string, number>) => {

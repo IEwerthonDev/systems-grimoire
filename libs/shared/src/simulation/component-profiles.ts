@@ -57,6 +57,18 @@ export const DNS_LOOKUP_SHARE = 0.01;
  * (Little's Law), and above it the platform throttles the excess (429).
  */
 export const SERVERLESS_CONCURRENCY_LIMIT = 1000;
+/**
+ * Auth with stateless tokens (AD-155): the gateway or the app checks the JWT signature locally, so only the requests
+ * that log in or refresh a token reach the Auth Service. Assumed: one login every 200 requests (0.5 %) and one request
+ * every 10 s per active user, so one refresh per `tokenTtlSec ÷ 10` requests (TTL of 1 h → 0.28 %).
+ */
+export const AUTH_LOGIN_SHARE = 0.005;
+export const AUTH_SECONDS_BETWEEN_REQUESTS = 10;
+
+/** Share of the requests that call the Auth Service when it hands out JWTs with this lifetime (login + refresh). */
+export function jwtAuthShare(tokenTtlSec: number): number {
+  return Math.min(1, AUTH_LOGIN_SHARE + AUTH_SECONDS_BETWEEN_REQUESTS / Math.max(1, tokenTtlSec));
+}
 
 function uniform(
   role: FlowRole,

@@ -1,7 +1,7 @@
 # Systems Grimoire — decisões ativas (ADs)
 
 Cada AD ativa é uma restrição. Uma linha por AD: a regra e onde ela é imposta. O texto completo de cada uma (e o porquê) está em [`history/STATE-ate-AD-127.md`](history/STATE-ate-AD-127.md); comentários de código que citam "STATE" apontam para lá.
-Próxima AD: AD-155. Registre aqui (uma linha) e, se precisar de prosa, numa seção `### AD-NNN` em [`STATE.md`](STATE.md).
+Próxima AD: AD-156. Registre aqui (uma linha) e, se precisar de prosa, numa seção `### AD-NNN` em [`STATE.md`](STATE.md).
 
 ## Arquitetura e processo
 
@@ -127,6 +127,7 @@ Próxima AD: AD-155. Registre aqui (uma linha) e, se precisar de prosa, numa se�
 - AD-152 — DNS não fica no caminho de cada requisição: navegador e sistema guardam a resposta pelo TTL, então só `DNS_LOOKUP_SHARE` (1 %) das requisições consulta o DNS. Só essa fatia conta na capacidade dele e paga o tempo de serviço; o salto DNS → próxima peça custa 0 (o cliente já pagou o RTT); se nem as consultas cabem, só elas falham. DNS fora do ar (caos) continua derrubando tudo (a queda dura mais que o TTL). Ruleset `v3` do Ultimato mantém o DNS no caminho (`dnsCached` desligado com `engineRules: 'v3'`).
 - AD-153 — Serverless escala sozinho até o limite de concorrência da conta (`SERVERLESS_CONCURRENCY_LIMIT` = 1.000 execuções ao mesmo tempo): capacidade = limite ÷ tempo de serviço (50 mil leituras ou 40 mil escritas/s), as réplicas do desenho não mudam capacidade nem disponibilidade; acima do limite a plataforma recusa o excesso (429) e o motivo é `serverless-concurrency` (réplica não resolve). Sem cold start em regime constante (instâncias aquecidas); a maldição Partida a frio segue no Ultimato. Ruleset `v3` mantém 10 mil/s por réplica (`legacyServerless` com `engineRules: 'v3'`).
 - AD-154 — Achado `SPOF` também para as peças que você roda sozinho e que o motor já conta como cópia única (99,5 % por instância): Microservice, Auth Service, WebSocket Gateway e Reverse Proxy com 1 réplica e nenhum par do mesmo tipo. Antes a disponibilidade caía sem o juiz avisar. Golden sem mudança; ruleset `v3` do Ultimato mantém a lista antiga (as ofertas leem os achados) (`simulation/runes-audit.test.ts`).
+- AD-155 — Auth Service com JWT × sessão: com `sessionStore: 'jwt'` o gateway/app confere a assinatura e só login e renovação chamam o auth — `jwtAuthShare(ttl)` = `AUTH_LOGIN_SHARE` (0,5 %) + `AUTH_SECONDS_BETWEEN_REQUESTS` (10 s) ÷ validade (1 h → 0,78 %; 60 s → 17 %); com sessão no servidor (`redis`/`sticky`) toda requisição consulta. Auth chamado de lado (por gateway ou serviço) recebe só essa fatia na aresta, como leitura, e quem não precisa dele não paga salto nem queda; o gateway confere com o auth e encaminha aos outros alvos em vez de dividir entre eles. Auth desenhado em série passa tudo adiante e só a fatia pesa nele (como o DNS da AD-152); fora do ar, com JWT, só login/renovação falham. MFA não muda números. `blendedCapacity` deixa de dar NaN para nó caído que só recebe leitura ou só escrita. Ruleset `v3` mantém o auth como serviço comum (`authChecks` desligado) (`simulation/runes-audit.test.ts`).
 
 ## Fora do índice (superseded)
 

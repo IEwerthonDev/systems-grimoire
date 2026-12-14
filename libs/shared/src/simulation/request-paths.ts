@@ -24,6 +24,9 @@ import {
   cacheFronting,
   dnsLookupShare,
   forwardEdges,
+  isAuthLookup,
+  lookupShare,
+  sideAuthShare,
   fronts,
   hasOtherWriteOut,
   hitRateOf,
@@ -66,6 +69,8 @@ export interface PathInputs {
   dnsCached?: boolean;
   /** Ruleset v3 of the Ultimato: serverless replicas still count as copies (before AD-153). */
   legacyServerless?: boolean;
+  /** JWT is checked locally (AD-155): only login and refresh pay the Auth Service. Off in ruleset v3. */
+  authChecks?: boolean;
 }
 
 /** Window over which a growing backlog is measured (the lag shown on the queue after one minute). */
@@ -159,7 +164,8 @@ export function nodeOwnMeanMs(inputs: PathInputs, node: ComponentNode, kind: OpK
   return service + queueWaitMs(node, flow, service);
 }
 
-function ownDistribution(inputs: PathInputs, node: ComponentNode, kind: OpKind): LatencyDistribution {
+/** `withServed` false leaves out the share the node failed to serve, for a caller that applies it to the whole path. */
+function ownDistribution(inputs: PathInputs, node: ComponentNode, kind: OpKind, withServed = true): LatencyDistribution {
   if (roleOf(node) === 'source') return point(0);
   const flow = inputs.flows[node.id]!;
   const service = effectiveServiceMs(inputs, node, kind);
@@ -167,7 +173,7 @@ function ownDistribution(inputs: PathInputs, node: ComponentNode, kind: OpKind):
   const lookups = dnsLookupShare(node, inputs.dnsCached === true);
   const dist = lookups < 1 ? mixture([{ weight: 1 - lookups, dist: point(0) }, { weight: lookups, dist: own }]) : own;
   if (inputs.steadyOnly) return scale(dist, nodeAvailability(availabilityNode(inputs, node), kind, failoverAt(inputs, node)));
-  const servedFrac = roleOf(node) === 'queue' ? 1 : legitServedFraction(flow);
+  const servedFrac = roleOf(node) === 'queue' || !withServed ? 1 : legitServedFraction(flow);
   const writeFailing = kind === 'write' ? Math.min(1, inputs.writeErrorRate?.[node.id] ?? 0) : 0;
   const failing = (1 - Math.min(1, inputs.errorRate[node.id] ?? 0)) * (1 - writeFailing);
   return scale(dist, nodeAvailability(availabilityNode(inputs, node), kind, failoverAt(inputs, node)) * servedFrac * failing);
@@ -271,6 +277,17 @@ export function createPathEvaluator(inputs: PathInputs) {
   const via = (from: ComponentNode, edge: ConnectionEdge, kind: OpKind): LatencyDistribution =>
     sequence(hopDistribution(inputs, from, nodeOf(edge.to)), path(nodeOf(edge.to), kind));
 
+  /**
+   * AD-155: an Auth Service called on the side is only called for its share (login and refresh with JWT, every
+   * request with a session on the server); the rest skip it, hop included, and do not fail when it is down.
+   */
+  const viaOrCheck = (from: ComponentNode, edge: ConnectionEdge, kind: OpKind): LatencyDistribution => {
+    const share = sideAuthShare(ctx, nodeOf(edge.to), inputs.authChecks === true);
+    if (share === null) return via(from, edge, kind);
+    const call = via(from, edge, 'read');
+    return share < 1 ? mixture([{ weight: 1 - share, dist: point(0) }, { weight: share, dist: call }]) : call;
+  };
+
   const syncEdges = (id: string) => forwardEdges(ctx, id).filter((e) => roleOf(nodeOf(e.to)) !== 'sink');
 
   let steady: ReturnType<typeof createPathEvaluator> | null = null;
@@ -300,7 +317,11 @@ export function createPathEvaluator(inputs: PathInputs) {
     const counters = node.type === 'rate_limiter' ? edges.filter((e) => isCounterStore(ctx, e.to)) : [];
     let dist = own;
     for (const e of counters) dist = sequence(dist, bestEffort(via(node, e, 'write')));
-    let below = routed(node, edges.filter((e) => !counters.includes(e)), kind);
+    const others = edges.filter((e) => !counters.includes(e));
+    const checks = others.filter((e) => sideAuthShare(ctx, nodeOf(e.to), inputs.authChecks === true) !== null);
+    const forward = checks.length < others.length ? others.filter((e) => !checks.includes(e)) : others;
+    if (forward !== others) for (const e of checks) dist = sequence(dist, viaOrCheck(node, e, kind));
+    let below = routed(node, forward, kind);
     const cfg = node.config;
     if (cfg?.kind === 'api_gateway' && !inputs.steadyOnly) {
       if (cfg.timeoutMs > 0) below = truncateAt(below, cfg.timeoutMs);
@@ -312,8 +333,8 @@ export function createPathEvaluator(inputs: PathInputs) {
     return sequence(dist, below);
   };
 
-  function computePath(node: ComponentNode, kind: OpKind, own: LatencyDistribution): LatencyDistribution {
-    const edges = syncEdges(node.id);
+  function computePath(node: ComponentNode, kind: OpKind, own: LatencyDistribution, only?: (e: ConnectionEdge) => boolean): LatencyDistribution {
+    const edges = only ? syncEdges(node.id).filter(only) : syncEdges(node.id);
     const isStoreType = (n: ComponentNode) => n.type === 'sql_db' || n.type === 'nosql_db';
     const stores = edges.filter((e) => isStoreType(nodeOf(e.to)));
     const accepts = (e: ConnectionEdge, k: OpKind) => {
@@ -324,7 +345,8 @@ export function createPathEvaluator(inputs: PathInputs) {
     let dist = own;
 
     if (kind === 'read') {
-      const cache = asideCache(ctx, node.id);
+      const aside = asideCache(ctx, node.id);
+      const cache = aside && edges.some((e) => e.to === aside.id) ? aside : undefined;
       const fronted = cacheFronting(ctx, node.id);
       const readers = stores.filter((e) => accepts(e, 'read') && !fronted.has(e.to));
       const storeRead = readers.length > 0 ? routed(node, readers, 'read') : null;
@@ -369,9 +391,22 @@ export function createPathEvaluator(inputs: PathInputs) {
       if (t.type === 'search_engine' && kind === 'write') continue;
       if (t.type === 'cdn') continue;
       if (role === 'consumer') continue;
-      dist = sequence(dist, via(node, e, kind));
+      dist = sequence(dist, viaOrCheck(node, e, kind));
     }
     return dist;
+  }
+
+  /**
+   * AD-155: the Auth's own lookups (user database, session store) are reads made only by the share that calls it;
+   * drawn in series, every request then goes on to the services behind it.
+   */
+  function authPath(node: ComponentNode, kind: OpKind): LatencyDistribution {
+    const lookup = (e: ConnectionEdge) => isAuthLookup(ctx, e);
+    const share = lookupShare(ctx, node, inputs);
+    const check = computePath(node, 'read', ownDistribution(inputs, node, 'read', share >= 1), lookup);
+    let dist = share < 1 ? mixture([{ weight: 1 - share, dist: point(0) }, { weight: share, dist: check }]) : check;
+    if (share < 1 && !inputs.steadyOnly) dist = scale(dist, legitServedFraction(inputs.flows[node.id]!));
+    return sequence(dist, computePath(node, kind, point(0), (e) => !lookup(e)));
   }
 
   function path(node: ComponentNode, kind: OpKind): LatencyDistribution {
@@ -420,7 +455,7 @@ export function createPathEvaluator(inputs: PathInputs) {
         break;
       }
       case 'compute':
-        dist = computePath(node, kind, own);
+        dist = inputs.authChecks && node.type === 'auth_service' ? authPath(node, kind) : computePath(node, kind, own);
         break;
       case 'queue': {
         // AD-147: a read that goes into a queue waits for an answer: behind the backlog, then the consumer's work.

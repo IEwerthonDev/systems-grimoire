@@ -538,3 +538,66 @@ describe('Clientes (web e mobile): de onde vem a carga', () => {
     expect([ev.nodes.w, ev.nodes.m]).toEqual(['ok', 'ok']);
   });
 });
+
+describe('Auth Service: JWT valida local, sessão no servidor consulta a cada requisição', () => {
+  const auth = (sessionStore: 'jwt' | 'redis' | 'sticky', tokenTtlSec = 3600): ComponentConfig => ({ kind: 'auth', tokenTtlSec, mfa: false, sessionStore } as unknown as ComponentConfig);
+  const gw = (): ComponentConfig => ({ kind: 'api_gateway', authRequired: true, timeoutMs: 3000, retryMax: 0 } as unknown as ComponentConfig);
+  /** O desenho da ficha: o gateway confere com o auth e encaminha aos serviços. */
+  function login(rps: number, cfg: ComponentConfig, opts: { series?: boolean; engineRules?: 'v3' } = {}): ArchitectureGraph {
+    return {
+      nodes: [node('c', 'client_web'), node('gw', 'api_gateway', 2, gw()), node('auth', 'auth_service', 2, cfg), node('users', 'sql_db', 1, sql(2)), node('app', 'app_server', 12), node('db', 'nosql_db', 1, nosql(16, 'one'))],
+      edges: opts.series
+        ? [edge('c', 'gw'), edge('gw', 'auth'), edge('auth', 'users'), edge('auth', 'app'), edge('app', 'db')]
+        : [edge('c', 'gw'), edge('gw', 'auth'), edge('auth', 'users'), edge('gw', 'app'), edge('app', 'db')],
+      simulation: { ...sim(rps, 80), ...(opts.engineRules ? { engineRules: opts.engineRules } : {}) },
+    };
+  }
+  it('com JWT só login e refresh chegam ao Auth: 20 mil req/s passam por 2 réplicas (10 mil/s) e todas chegam ao app', () => {
+    const g = login(20_000, auth('jwt'));
+    const ev = evaluateSimulation(g);
+    expect(ev.edgeRps['gw-app']).toBe(20_000);
+    expect(ev.edgeRps['gw-auth']).toBeLessThan(20_000 * 0.02);
+    expect(ev.edgeRps['auth-users']).toBe(ev.edgeRps['gw-auth']);
+    expect(ev.nodes.auth).toBe('ok');
+    expect(codes(g)).not.toContain('BOTTLENECK:auth');
+  });
+  it('com sessão no servidor (cache ou sticky) toda requisição consulta a sessão: o Auth vê as 20 mil/s e vira gargalo', () => {
+    for (const store of ['redis', 'sticky'] as const) {
+      const g = login(20_000, auth(store));
+      const ev = evaluateSimulation(g);
+      expect(ev.edgeRps['gw-auth']).toBe(20_000);
+      expect(ev.nodes.auth).toBe('hot');
+      expect(codes(g)).toContain('BOTTLENECK:auth');
+    }
+  });
+  it('consultar a sessão custa um salto a mais em toda requisição; com JWT a mediana não paga o Auth', () => {
+    const jwt = evaluateSimulation(login(2000, auth('jwt')));
+    const session = evaluateSimulation(login(2000, auth('redis')));
+    expect(session.readLatency.p50).toBeGreaterThan(jwt.readLatency.p50 + 3);
+  });
+  it('token com validade curta faz o app renovar mais: mais carga no Auth', () => {
+    const load = (ttl: number) => evaluateSimulation(login(20_000, auth('jwt', ttl))).edgeRps['gw-auth']!;
+    expect(load(60)).toBeGreaterThan(5 * load(3600));
+  });
+  it('Auth fora do ar com JWT: quem já tem token continua usando; com sessão no servidor ninguém passa', async () => {
+    const { neutralChaosEffects } = await import('../resilience/chaos-modifiers');
+    const fx = neutralChaosEffects();
+    fx.capacityMultiplierByNode.auth = 0;
+    expect(evaluateSimulation(login(2000, auth('jwt')), fx).availability).toBeGreaterThan(95);
+    expect(evaluateSimulation(login(2000, auth('redis')), fx).availability).toBeLessThan(5);
+  });
+  it('Auth desenhado no meio do caminho (gateway → auth → app) com JWT: tudo segue ao app, só login e refresh pesam nele', () => {
+    const g = login(20_000, auth('jwt'), { series: true });
+    const ev = evaluateSimulation(g);
+    expect(ev.edgeRps['auth-app']).toBe(20_000);
+    expect(ev.edgeRps['auth-users']).toBeLessThan(20_000 * 0.02);
+    expect(ev.nodes.auth).toBe('ok');
+    expect(evaluateSimulation(login(20_000, auth('redis'), { series: true })).nodes.auth).toBe('hot');
+  });
+  it('o Ultimato (ruleset v3) mantém o Auth como serviço comum: JWT ou sessão dá na mesma', () => {
+    const jwt = evaluateSimulation(login(20_000, auth('jwt'), { engineRules: 'v3' }));
+    const session = evaluateSimulation(login(20_000, auth('redis'), { engineRules: 'v3' }));
+    expect(jwt.edgeRps['gw-auth']).toBe(session.edgeRps['gw-auth']);
+    expect(jwt.readLatency).toEqual(session.readLatency);
+  });
+});

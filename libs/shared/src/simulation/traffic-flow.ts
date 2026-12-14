@@ -1,7 +1,7 @@
 import type { ConnectionEdge, ArchitectureGraph, ComponentNode } from '../schema/architecture-graph';
 import type { ComponentType } from '../schema/component-types';
 import { DEFAULT_WS_CONNECTIONS_PER_REPLICA } from '../schema/normalize-graph';
-import { DNS_LOOKUP_SHARE, OUTBOX_WRITE_EXTRA, profileOf, type FlowRole } from './component-profiles';
+import { DNS_LOOKUP_SHARE, jwtAuthShare, OUTBOX_WRITE_EXTRA, profileOf, type FlowRole } from './component-profiles';
 import { blendedCapacity, capacityOf } from './node-capacity';
 
 export interface Rw {
@@ -50,6 +50,43 @@ export function waitsAtLimit(node: ComponentNode): number | null {
 /** Share of the requests through a node that really ask it something: below 1 only for a DNS behind client caches (AD-152). */
 export function dnsLookupShare(node: ComponentNode, dnsCached: boolean): number {
   return dnsCached && node.type === 'dns' ? DNS_LOOKUP_SHARE : 1;
+}
+
+/**
+ * Share of the requests that really call this Auth Service (AD-155): with JWT the signature is checked locally and
+ * only login and refresh get here; with a session kept on the server (cache or sticky) every request asks for it.
+ * `authChecks` is off in ruleset v3.
+ */
+export function authCallShare(node: ComponentNode, authChecks: boolean): number {
+  const c = node.config;
+  return authChecks && node.type === 'auth_service' && c?.kind === 'auth' && c.sessionStore === 'jwt' ? jwtAuthShare(c.tokenTtlSec) : 1;
+}
+
+/** A connection an Auth Service uses for its own lookups (user database, session store), not to pass a request on. */
+export function isAuthLookup(ctx: FlowContext, edge: ConnectionEdge): boolean {
+  const t = ctx.nodes.get(edge.to)!;
+  const role = roleOf(t);
+  return isStore(t) || role === 'store' || role === 'cache' || role === 'sink';
+}
+
+/** An Auth Service drawn in the middle of the path (it passes requests on to a service); one called on the side only answers. */
+export function authInSeries(ctx: FlowContext, node: ComponentNode): boolean {
+  return node.type === 'auth_service' && forwardEdges(ctx, node.id).some((e) => !isAuthLookup(ctx, e));
+}
+
+/**
+ * Share of the requests that reach an Auth Service called on the side (by a gateway or a service), or null when the
+ * target is not one: the caller only calls it for that share, and the call is a lookup (a read) whatever the request.
+ */
+export function sideAuthShare(ctx: FlowContext, target: ComponentNode, authChecks: boolean): number | null {
+  if (!authChecks || target.type !== 'auth_service' || authInSeries(ctx, target)) return null;
+  return authCallShare(target, true);
+}
+
+/** Share of the requests through a node that do work there: DNS behind client caches (AD-152), an Auth in series with JWT (AD-155). */
+export function lookupShare(ctx: FlowContext, node: ComponentNode, opts: { dnsCached?: boolean; authChecks?: boolean }): number {
+  if (node.type === 'dns') return dnsLookupShare(node, opts.dnsCached === true);
+  return authInSeries(ctx, node) ? authCallShare(node, opts.authChecks === true) : 1;
 }
 
 /** Rate limiters that count per key shed the excess traffic before it reaches anyone else. */
@@ -230,7 +267,7 @@ export interface EdgeLoad {
 }
 
 /** How a node turns the traffic it served into traffic on each outgoing edge. */
-export function emit(ctx: FlowContext, node: ComponentNode, served: Rw): EdgeLoad[] {
+export function emit(ctx: FlowContext, node: ComponentNode, served: Rw, authChecks = false): EdgeLoad[] {
   const edges = forwardEdges(ctx, node.id);
   if (edges.length === 0) return [];
   const role = roleOf(node);
@@ -251,7 +288,12 @@ export function emit(ctx: FlowContext, node: ComponentNode, served: Rw): EdgeLoa
     case 'distributor': {
       const counters = node.type === 'rate_limiter' ? rest.filter((e) => isCounterStore(ctx, e.to)) : [];
       for (const edge of counters) loads.push({ edge, load: { r: 0, w: served.r + served.w } });
-      split(rest.filter((e) => !counters.includes(e)), served.r, served.w);
+      // AD-155: a gateway checks the request with the Auth on the side and forwards it to the services; it does not split between them
+      const others = rest.filter((e) => !counters.includes(e));
+      const checks = others.filter((e) => sideAuthShare(ctx, target(e), authChecks) !== null);
+      const forward = checks.length < others.length ? others.filter((e) => !checks.includes(e)) : others;
+      if (forward !== others) for (const edge of checks) loads.push({ edge, load: { r: (served.r + served.w) * sideAuthShare(ctx, target(edge), authChecks)!, w: 0 } });
+      split(forward, served.r, served.w);
       break;
     }
     case 'edge_cache':
@@ -291,7 +333,15 @@ export function emit(ctx: FlowContext, node: ComponentNode, served: Rw): EdgeLoa
       break;
     }
     case 'compute':
-      loads.push(...emitCompute(ctx, node, served, rest));
+      if (authChecks && node.type === 'auth_service') {
+        // AD-155: its own lookups (user database, session store) are reads, made only for the share that calls it
+        const lookups = rest.filter((e) => isAuthLookup(ctx, e));
+        const share = lookupShare(ctx, node, { authChecks });
+        loads.push(...emitCompute(ctx, node, { r: (served.r + served.w) * share, w: 0 }, lookups, authChecks));
+        loads.push(...emitCompute(ctx, node, served, rest.filter((e) => !lookups.includes(e)), authChecks));
+      } else {
+        loads.push(...emitCompute(ctx, node, served, rest, authChecks));
+      }
       break;
     default:
       break;
@@ -299,7 +349,7 @@ export function emit(ctx: FlowContext, node: ComponentNode, served: Rw): EdgeLoa
   return loads;
 }
 
-function emitCompute(ctx: FlowContext, node: ComponentNode, served: Rw, edges: ConnectionEdge[]): EdgeLoad[] {
+function emitCompute(ctx: FlowContext, node: ComponentNode, served: Rw, edges: ConnectionEdge[], authChecks = false): EdgeLoad[] {
   const loads: EdgeLoad[] = [];
   const fronted = cacheFronting(ctx, node.id);
   const aside = asideCache(ctx, node.id);
@@ -339,8 +389,10 @@ function emitCompute(ctx: FlowContext, node: ComponentNode, served: Rw, edges: C
       case 'cdn':
         loads.push({ edge, load: { r: 0, w: served.w } });
         break;
-      default:
-        loads.push({ edge, load: { r: served.r, w: served.w } });
+      default: {
+        const share = sideAuthShare(ctx, t, authChecks);
+        loads.push({ edge, load: share === null ? { r: served.r, w: served.w } : { r: (served.r + served.w) * share, w: 0 } });
+      }
     }
   }
   return loads;
@@ -420,6 +472,8 @@ export interface PropagateOptions {
   queuesPush?: boolean;
   /** Clients cache DNS answers (AD-152): only `DNS_LOOKUP_SHARE` of the requests load a DNS node. Off in ruleset v3. */
   dnsCached?: boolean;
+  /** JWT is checked locally (AD-155): only login and refresh call the Auth Service. Off in ruleset v3. */
+  authChecks?: boolean;
   /** Ruleset v3 of the Ultimato: a serverless function has a fixed capacity per replica (before AD-153). */
   legacyServerless?: boolean;
   /**
@@ -595,12 +649,14 @@ export function propagate(
     const shed = shedsExcessPerKey(node) && excessIn > 0;
     const kept = shed ? total - excessIn : total;
     const passThrough = roleOf(node) === 'cache' && ctx.down.has(id);
-    // AD-152: a cached answer never reaches the DNS; when even the lookups overflow it, only they fail
-    const lookups = dnsLookupShare(node, options.dnsCached === true);
+    // AD-152: a cached answer never reaches the DNS; when even the lookups overflow it, only they fail.
+    // AD-155: an Auth in series with JWT only works for login and refresh; down, it fails only those (tokens keep working)
+    const lookups = lookupShare(ctx, node, options);
     const rhoRps = passThrough || !Number.isFinite(capacity) ? 0 : (kept * lookups) / Math.max(capacity, 1e-9);
     const rhoConn = total > 0 ? connectionUtilization(node, connections, gateways, capacityMultiplier[id] ?? 1) : 0;
     const rho = Math.max(rhoRps, rhoConn);
-    const overflowServed = rho > 1 ? (lookups < 1 && !ctx.down.has(id) ? 1 - lookups * (1 - 1 / rho) : 1 / rho) : 1;
+    const onlyLookupsFail = lookups < 1 && (!ctx.down.has(id) || node.type === 'auth_service');
+    const overflowServed = rho > 1 ? (onlyLookupsFail ? 1 - lookups * (1 - 1 / rho) : 1 / rho) : 1;
     const servedFrac = (shed ? kept / Math.max(total, 1e-9) : 1) * overflowServed;
     const served = { r: off.r * servedFrac, w: off.w * servedFrac };
     const servedTotal = served.r + served.w;
@@ -624,7 +680,7 @@ export function propagate(
       flows[id]!.backlogGrowthRps = servedTotal - waitLimit;
       flows[id]!.drainRps = waitLimit;
     }
-    let out = sourceFlows && roleOf(node) === 'source' ? sourceLoads(ctx, node, sourceFlows, total > 0 ? servedTotal / total : 1) : emit(ctx, node, emitted);
+    let out = sourceFlows && roleOf(node) === 'source' ? sourceLoads(ctx, node, sourceFlows, total > 0 ? servedTotal / total : 1) : emit(ctx, node, emitted, options.authChecks === true);
     const pacing = pull && roleOf(node) === 'queue';
     if (pacing) {
       const delivery = paceQueueDelivery(ctx, node, out, roomOf, edgeFactor, edgeExtra);

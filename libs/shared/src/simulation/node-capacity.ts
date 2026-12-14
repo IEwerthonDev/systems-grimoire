@@ -116,9 +116,10 @@ export function blendedCapacity(cap: CapacitySplit, readRps: number, writeRps: n
   }
   const fr = readRps / total;
   const fw = writeRps / total;
+  // a kind of operation the node does not get costs nothing, even when it is down (0 ÷ 0 would be NaN)
   const denom =
-    (Number.isFinite(cap.readRps) ? fr / cap.readRps : 0) +
-    (Number.isFinite(cap.writeRps) ? fw / cap.writeRps : 0);
+    (fr > 0 && Number.isFinite(cap.readRps) ? fr / cap.readRps : 0) +
+    (fw > 0 && Number.isFinite(cap.writeRps) ? fw / cap.writeRps : 0);
   return denom <= 0 ? Number.POSITIVE_INFINITY : 1 / denom;
 }
 
