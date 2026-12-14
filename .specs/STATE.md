@@ -6,9 +6,10 @@
 - Funções da Vercel: 8 de 12 (auth, cron, judge, mentor, progress, rogue, sessions, share).
 - `main` com a AD-169 (14/12/2026): juiz e mentor de IA sem marca real (AD-166), desequilíbrio do Game Server ao escalar no canvas, nota ao clicar numa peça, prévia do link com desenho pequeno maior. Antes, AD-165: runa Game Server só no Laboratório (servidor com estado: tick, partida presa a uma réplica, LB Por sessão, queda leva as partidas), motivo da sala de espera ensina que espera acima de 30 s vira falha, textos sem marca real (lista única em `libs/shared/src/i18n/real-brands.ts`).
 - Orçamento da landing: entrada 14,4 KB de 35 KB gzip desde a AD-160 (o motor do palco é import dinâmico).
-- Última decisão: AD-169. Próxima: AD-170.
+- AD-173 a AD-175 (14/12/2026): importar YAML de compose ou manifestos no Laboratório (parser próprio, chunk sob demanda) e vídeo vertical 9:16 do desenho para postar.
+- Última decisão: AD-175 (AD-170 a AD-172 reservadas a outro lote).
 
-Resumo das ADs 146 a 169 (texto completo e testes no [ADS.md](ADS.md)):
+Resumo das ADs 146 a 175 (texto completo e testes no [ADS.md](ADS.md)):
 - AD-146 — Rate Limiter global com `overflow: 'wait'` é sala de espera: aceita tudo, deixa passar o limite, o resto espera em fila (sem 429).
 - AD-147 — Fila entrega no ritmo de quem consome; excesso vira lag (`QUEUE_LAG`), consumidor fica `warn` no limite.
 - AD-148 — Botão da paleta no topo (landing, Quadro, corrida do Ultimato, Termos/Privacidade/Status/404/Runas); a landing segue a paleta.
@@ -33,6 +34,9 @@ Resumo das ADs 146 a 169 (texto completo e testes no [ADS.md](ADS.md)):
 - AD-167 — Escalar o Game Server anima acima do cartão as réplicas antigas cheias e as novas vazias, minuto a minuto da partida, até equilibrar; parado no minuto 0 com Reduzir movimento.
 - AD-168 — Ferramenta Nota armada + clique na peça prende a nota nela; uma nota por peça/conexão (abre a existente); no link, clicar na peça com nota abre o leitor.
 - AD-169 — Prévia do link com poucas peças aproxima a constelação (até 2,2× com 1 peça); `OG_IMAGE_VERSION` 3.
+- AD-173 — Importar YAML (compose ou manifestos) no Laboratório: imagem → porta → nome viram runas, réplicas e HPA (máximo), setas de dependência e de hosts no ambiente; sem marca na tela; desconhecida vira App Server com aviso.
+- AD-174 — Parser YAML próprio (subconjunto de compose/manifestos), sem dependência, no chunk do import.
+- AD-175 — Vídeo vertical 1080×1920, 12 s (arquitetura, horda, resultado, URL), MediaRecorder sob demanda; MP4 só com H.264, senão WebM.
 
 Decisões ativas (restrições): [ADS.md](ADS.md).
 Histórico completo até a AD-127 (texto original de cada AD, handoffs, roadmap): [history/STATE-ate-AD-127.md](history/STATE-ate-AD-127.md).
