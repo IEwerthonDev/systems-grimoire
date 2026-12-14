@@ -4,7 +4,27 @@
 - Jogo: 5 missões da trilha (F1 → D1, chefe na D1), Laboratório, Entrevista e Ultimato (atrás de `VITE_ULTIMATUM_ENABLED`); link curto com notas e prévia.
 - Gate: `npm run gate` (eslint + typecheck + test); CI roda o mesmo, o bundle de produção e o orçamento de JS da landing.
 - Funções da Vercel: 8 de 12 (auth, cron, judge, mentor, progress, rogue, sessions, share).
-- Última decisão: AD-144. Próxima: AD-145.
+- `main` em 0201c9a (14/12/2026); o lote 3 (branch `lote3`) vai em cima com as AD-160 e AD-161.
+- Orçamento da landing: entrada 15,6 KB de 35 KB gzip desde a AD-160 (o motor do palco é import dinâmico).
+- Última decisão: AD-161. Próxima: AD-162.
+
+Resumo das ADs 146 a 161 (texto completo e testes no [ADS.md](ADS.md)):
+- AD-146 — Rate Limiter global com `overflow: 'wait'` é sala de espera: aceita tudo, deixa passar o limite, o resto espera em fila (sem 429).
+- AD-147 — Fila entrega no ritmo de quem consome; excesso vira lag (`QUEUE_LAG`), consumidor fica `warn` no limite.
+- AD-148 — Botão da paleta no topo (landing, Quadro, corrida do Ultimato, Termos/Privacidade/Status/404/Runas); a landing segue a paleta.
+- AD-149 — Health check desligado no LB tira o failover só das peças atrás dele.
+- AD-150 — Monitoring e Logging ficam fora do caminho crítico também na capacidade (amostram, nunca gargalo).
+- AD-151 — Consumidor que grava num banco anda no ritmo da folga de escrita do banco (`store-paced`).
+- AD-152 — DNS fica em cache pelo TTL: só 1 % das requisições consulta o DNS.
+- AD-153 — Serverless escala até o limite de concorrência da conta (1.000 execuções); réplicas não mudam capacidade.
+- AD-154 — `SPOF` também para Microservice, Auth, WebSocket Gateway e Reverse Proxy com 1 réplica sozinhos.
+- AD-155 — Auth com JWT: só login e renovação chamam o Auth; sessão no servidor consulta em toda requisição.
+- AD-156 — Escrita que altera chave lida invalida o cache-aside (`updatePct` na carga).
+- AD-157 — Mobile App paga 40 ms de rádio na primeira seta, do p50 ao p99.
+- AD-158 — Load Balancer gerenciado não é SPOF; Reverse Proxy sozinho continua.
+- AD-159 — F1 com Mobile App: meta de p99 de 80 + 40 ms.
+- AD-160 — Motor do palco fora do chunk de entrada da landing (import dinâmico + modulepreload; teste do fecho de imports).
+- AD-161 — Espera na sala de espera soma na latência de quem passa por ela; o aviso do topo separa aceitar de deixar passar.
 
 Decisões ativas (restrições): [ADS.md](ADS.md).
 Histórico completo até a AD-127 (texto original de cada AD, handoffs, roadmap): [history/STATE-ate-AD-127.md](history/STATE-ate-AD-127.md).
