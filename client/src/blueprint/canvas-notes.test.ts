@@ -329,6 +329,68 @@ describe('canvas notes (AD-126)', () => {
   });
 });
 
+describe('nota ao clicar numa peça (AD-168)', () => {
+  beforeEach(() => {
+    resetSessionStore();
+    initGameState();
+    createSession('url-shortener', 'study');
+    document.body.innerHTML = '';
+  });
+
+  const click = (host: HTMLElement, id: string): void => {
+    const card = host.querySelector(`[data-testid="blueprint-node-${id}"]`) as HTMLElement;
+    card.setPointerCapture = () => undefined;
+    card.dispatchEvent(pointer('pointerdown', { clientX: 150, clientY: 150 }));
+    window.dispatchEvent(pointer('pointerup', { clientX: 150, clientY: 150 }));
+  };
+
+  it('com a ferramenta Nota ativa, clicar na peça prende a nota nela; clicar de novo abre a mesma, não cria outra', () => {
+    const { host, canvas } = mount();
+    const id = placeComponentForTest(canvas, 'app_server', { x: 100, y: 100 });
+    canvas.startNote?.();
+    click(host, id);
+    expect(host.classList.contains('sdq-blueprint--placing-note')).toBe(false);
+    write(host, 'por que esta peça');
+    expect(canvas.getNotes!()).toMatchObject([{ anchor: { kind: 'node', id }, text: 'por que esta peça' }]);
+    canvas.selectNode?.(id);
+    canvas.startNote?.();
+    expect(host.querySelector('[data-testid="canvas-note-editor"]')).not.toBeNull();
+    expect(canvas.getNotes!()).toHaveLength(1);
+    host.querySelector<HTMLButtonElement>('[data-testid="canvas-note-cancel"]')!.click();
+    canvas.selectNode?.(null);
+    canvas.startNote?.();
+    expect(host.classList.contains('sdq-blueprint--placing-note')).toBe(true);
+    click(host, id);
+    expect(canvas.getNotes!()).toHaveLength(1);
+    expect(host.querySelector<HTMLTextAreaElement>('[data-testid="canvas-note-editor"]')!.value).toBe('por que esta peça');
+    canvas.destroy();
+  });
+
+  it('clique comum (sem a ferramenta) só seleciona: nenhuma nota nasce', () => {
+    const { host, canvas } = mount();
+    const id = placeComponentForTest(canvas, 'app_server', { x: 100, y: 100 });
+    click(host, id);
+    expect(canvas.getNotes!()).toHaveLength(0);
+    expect(host.querySelector('[data-testid="canvas-note-editor"]')).toBeNull();
+    canvas.destroy();
+  });
+
+  it('no link só-leitura, clicar na peça com nota avisa o leitor com a nota dela; peça sem nota, não', () => {
+    const { host, canvas } = mount();
+    const a = placeComponentForTest(canvas, 'app_server', { x: 100, y: 100 });
+    const b = placeComponentForTest(canvas, 'sql_db', { x: 500, y: 100 });
+    canvas.setLocked?.(true);
+    canvas.setNotes?.([{ id: 'na', anchor: { kind: 'node', id: a }, text: 'nota da API' }], { persist: false });
+    const seen: string[] = [];
+    canvas.onNoteMarker?.((noteId) => seen.push(noteId));
+    click(host, b);
+    expect(seen).toEqual([]);
+    click(host, a);
+    expect(seen).toEqual(['na']);
+    canvas.destroy();
+  });
+});
+
 describe('note markdown in the DOM', () => {
   it('builds elements with textContent: no HTML from the text, links only http(s) with noopener', () => {
     const frag = renderNoteMarkdown('<img src=x onerror=alert(1)> **b** [ok](https://a.dev) [no](javascript:alert(1))\n- item');

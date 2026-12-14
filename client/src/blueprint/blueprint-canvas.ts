@@ -481,7 +481,7 @@ export function mountBlueprintCanvas(host: HTMLElement): BlueprintCanvas {
       intentPopover.close();
       renderEdges();
       publishInteraction();
-      addNote({ kind: 'edge', id: edgeId });
+      openOrAddNote('edge', edgeId);
       return;
     }
     const edge = graph.edges.find((e) => e.id === edgeId);
@@ -1151,6 +1151,8 @@ export function mountBlueprintCanvas(host: HTMLElement): BlueprintCanvas {
   };
   /** Nota solta: espera um clique (ou toque) no canvas vazio. */
   let notePlacing = false;
+  /** Peça clicada com a ferramenta Nota: o mesmo toque não vira arrasto. */
+  let noteClickNodeId: string | null = null;
   const noteHint = document.createElement('div');
   noteHint.className = 'sdq-blueprint-link-hint';
   noteHint.setAttribute('data-testid', 'note-place-hint');
@@ -1184,22 +1186,39 @@ export function mountBlueprintCanvas(host: HTMLElement): BlueprintCanvas {
     setNotePlacing(false);
     return notesLayer.add(anchor);
   };
-  const startNote = (): void => {
+  /** Nota já presa à peça ou conexão (a primeira, se um desenho antigo tiver mais de uma). */
+  const noteOn = (kind: 'node' | 'edge', id: string): CanvasNote | undefined =>
+    notesLayer.getNotes().find((n) => n.anchor.kind === kind && n.anchor.id === id);
+  const notesFull = (): boolean => {
+    if (notesLayer.getNotes().length < 40) return false;
+    showAppNotice(document.body, t('notes.full'), { testId: 'notes-full', closeLabel: t('config.close'), timeoutMs: 6000 });
+    return true;
+  };
+  /** AD-168: uma nota por peça ou conexão; se ela já tem, abre a edição dessa em vez de criar outra. */
+  const openOrAddNote = (kind: 'node' | 'edge', id: string): void => {
     if (locked) return;
-    if (notesLayer.getNotes().length >= 40) {
-      showAppNotice(document.body, t('notes.full'), { testId: 'notes-full', closeLabel: t('config.close'), timeoutMs: 6000 });
+    const existing = noteOn(kind, id);
+    if (existing) {
+      setNotePlacing(false);
+      notesLayer.edit(existing.id);
       return;
     }
+    if (notesFull()) return;
+    addNote({ kind, id });
+  };
+  const startNote = (): void => {
+    if (locked) return;
     if (selectedNodeId) {
-      addNote({ kind: 'node', id: selectedNodeId });
+      openOrAddNote('node', selectedNodeId);
       return;
     }
     if (selectedEdgeId) {
       const edgeId = selectedEdgeId;
       intentPopover.close();
-      addNote({ kind: 'edge', id: edgeId });
+      openOrAddNote('edge', edgeId);
       return;
     }
+    if (notesFull()) return;
     setNotePlacing(!notePlacing);
   };
   /** Ao apagar uma conexão, a nota dela fica solta onde estava. */
@@ -1324,6 +1343,10 @@ export function mountBlueprintCanvas(host: HTMLElement): BlueprintCanvas {
           completeLinkTo(id);
           return;
         }
+        /* AD-168: no link só-leitura, a peça com nota abre o leitor nela */
+        const pinned = locked ? noteOn('node', id) : undefined;
+        if (pinned) for (const listener of noteMarkerListeners) listener(pinned.id);
+        const noting = notePlacing && !locked;
         notesLayer.select(null);
         selectedNodeId = id;
         selectedEdgeId = null;
@@ -1334,6 +1357,11 @@ export function mountBlueprintCanvas(host: HTMLElement): BlueprintCanvas {
         }
         renderEdges();
         publishInteraction();
+        /* ferramenta Nota ativa: clicar na peça prende a nota nela (como na conexão), sem arrastar */
+        if (noting) {
+          noteClickNodeId = id;
+          openOrAddNote('node', id);
+        }
       },
       onOpenDetails: (id) => {
         openNodeDetails(id);
@@ -1343,6 +1371,10 @@ export function mountBlueprintCanvas(host: HTMLElement): BlueprintCanvas {
         updateNode(id, (n) => ({ ...n, replicas }));
       },
       onDragStart: (id, ev) => {
+        if (noteClickNodeId === id) {
+          noteClickNodeId = null;
+          return;
+        }
         if (linkingFrom || locked || pinch) {
           return;
         }

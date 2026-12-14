@@ -144,6 +144,58 @@ test('cria nota solta e presa, a nota acompanha a peça, desfazer volta e o Comp
   expect(posted!.graph!.nodes).toHaveLength(3);
 });
 
+test('nota ao clicar numa peça (AD-168): com a ferramenta Nota o clique prende a nota, de novo abre a mesma; no link a peça abre o leitor', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/play');
+  await page.getByTestId('library-sandbox-cta').click();
+  await expect(page.getByTestId('sim-start')).toBeVisible();
+  await page.evaluate((g) => (window as unknown as { __BLUEPRINT__: { setGraph(x: unknown): void } }).__BLUEPRINT__.setGraph(g), graph);
+  await expect(page.locator('.sdq-node')).toHaveCount(3);
+  await page.keyboard.press('f');
+  await expect(page.locator('.sdq-blueprint-world--slide')).toHaveCount(0);
+
+  // clique comum só seleciona
+  await page.getByTestId('blueprint-node-l').click({ position: { x: 60, y: 20 } });
+  await expect(page.getByTestId('canvas-note-editor')).toHaveCount(0);
+
+  // N com nada selecionado arma a ferramenta; o clique na peça prende a nota nela
+  const spot = await emptyCanvasPoint(page);
+  await page.mouse.click(spot.x, spot.y);
+  await page.getByTestId('canvas-note-tool').click();
+  await expect(page.getByTestId('note-place-hint')).toContainText(/peça ou conexão/);
+  await page.getByTestId('blueprint-node-l').click({ position: { x: 60, y: 20 } });
+  await expect(page.getByTestId('note-place-hint')).toBeHidden();
+  await page.getByTestId('canvas-note-editor').fill('Balanceia por sessão');
+  await page.getByTestId('canvas-note-save').click();
+  await expect.poll(() => page.evaluate(() => window.__GAME_STATE__.notes)).toMatchObject([{ anchor: { kind: 'node', id: 'l' }, text: 'Balanceia por sessão' }]);
+  const pos = await page.evaluate(() => window.__GAME_STATE__.graph.nodes.find((n) => n.id === 'l')!.position);
+
+  // de novo: abre a mesma nota, não cria outra, e a peça não sai do lugar
+  await expect(page.locator('.sdq-blueprint-world--slide')).toHaveCount(0);
+  const spot2 = await emptyCanvasPoint(page);
+  await page.mouse.click(spot2.x, spot2.y);
+  await page.getByTestId('canvas-note-tool').click();
+  await page.getByTestId('blueprint-node-l').click({ position: { x: 60, y: 20 } });
+  await expect(page.getByTestId('canvas-note-editor')).toHaveValue('Balanceia por sessão');
+  await page.getByTestId('canvas-note-editor').press('Escape');
+  expect(await page.evaluate(() => window.__GAME_STATE__.notes?.length)).toBe(1);
+  expect(await page.evaluate(() => window.__GAME_STATE__.graph.nodes.find((n) => n.id === 'l')!.position)).toEqual(pos);
+});
+
+test('no link só-leitura, clicar na peça com nota abre o leitor nela (AD-168)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockShared(page);
+  await page.goto(`/play?d=${SLUG}`);
+  await expect(page.getByTestId('shared-view')).toBeVisible();
+  await expect(page.getByTestId('note-marker')).toHaveCount(3);
+  await page.getByTestId('blueprint-node-a').click({ position: { x: 60, y: 20 } });
+  await expect(page.getByTestId('note-reader')).toBeHidden();
+  await page.getByTestId('blueprint-node-l').click({ position: { x: 60, y: 20 } });
+  await expect(page.getByTestId('note-reader')).toBeVisible();
+  await expect(page.getByTestId('note-reader-count')).toHaveText('2 / 3');
+  await expect.poll(() => page.evaluate(() => window.__GAME_STATE__.tour?.noteId)).toBe('n2');
+});
+
 test('?d= mostra marcadores numerados; o tour centraliza cada nota e o fork leva as notas', { tag: '@smoke' }, async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await mockShared(page);
