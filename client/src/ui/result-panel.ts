@@ -688,9 +688,10 @@ export function mountResultPanel(
       critical: currentResult.criticalIssues.length,
       improvements: currentResult.improvements.length,
     };
+    const caveats = currentResult.verdict === 'PASS';
     const labels: Record<ResultTab, string> = {
       summary: t('result.tab.summary'),
-      critical: t('result.tab.critical'),
+      critical: t(caveats ? 'result.tab.caveats' : 'result.tab.critical'),
       improvements: t('result.tab.improvements'),
       requirements: t('result.tab.requirements'),
       debate: t('result.tab.debate'),
@@ -715,7 +716,7 @@ export function mountResultPanel(
       titled(createFeedbackItems(currentResult.strengths, 'result-strengths'), 'result.strengths'),
     );
     panels.get('critical')!.replaceChildren(
-      titled(createFeedbackItems(currentResult.criticalIssues, 'result-critical-issues'), 'result.critical'),
+      titled(createFeedbackItems(currentResult.criticalIssues, 'result-critical-issues'), caveats ? 'result.caveats' : 'result.critical'),
     );
     panels.get('improvements')!.replaceChildren(
       titled(createFeedbackItems(currentResult.improvements, 'result-improvements'), 'result.improvements'),

@@ -65,6 +65,26 @@ describe('result panel', () => {
     document.getElementById('sdq-result-styles')?.remove();
   });
 
+  it('a PASS never sits next to "Críticos": its non-blocking issues are "Ressalvas", in PT and EN', async () => {
+    const { setLocale } = await import('../i18n/locale');
+    const pass: JudgeResult = { ...sampleResult, verdict: 'PASS', score: 86, criticalIssues: [sampleResult.criticalIssues[0]!, sampleResult.criticalIssues[0]!, sampleResult.criticalIssues[0]!] };
+    setLocale('pt-BR');
+    mountResultPanel(container, pass, {});
+    const tab = () => container.querySelector('[data-testid="result-tab-critical"]')!.textContent;
+    expect(container.querySelector('[data-testid="result-verdict-badge"]')!.textContent).toBe('Aprovado');
+    expect(tab()).toBe('Ressalvas3');
+    expect(container.textContent).not.toContain('Críticos');
+    expect(container.textContent).toContain('Ressalvas (não impediram a aprovação)');
+    container.replaceChildren();
+    setLocale('en');
+    mountResultPanel(container, pass, {});
+    expect(tab()).toBe('Caveats3');
+    container.replaceChildren();
+    setLocale('pt-BR');
+    mountResultPanel(container, { ...sampleResult, verdict: 'FAIL', score: 40 }, {});
+    expect(tab()).toBe('Críticos1');
+  });
+
   it('shows the judge version discreetly; results without one are v1 (AD-129)', () => {
     mountResultPanel(container, { ...sampleResult, judgeVersion: 2 }, {});
     const tag = container.querySelector<HTMLElement>('[data-testid="result-judge-version"]')!;
