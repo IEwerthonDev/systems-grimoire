@@ -13,8 +13,8 @@ export const TIER_1_COMPONENTS = [
     type: 'client_mobile',
     label: 'Mobile App',
     category: 'client',
-    description: 'Aplicativo nativo ou híbrido para iOS e Android.',
-    whenToUse: 'Apps iOS/Android',
+    description: 'Aplicativo nativo ou híbrido no celular do usuário.',
+    whenToUse: 'Apps de celular',
   },
   {
     type: 'dns',
@@ -98,7 +98,7 @@ export const TIER_1_COMPONENTS = [
     label: 'Monitoring',
     category: 'observability',
     description: 'Coleta métricas, alertas e dashboards de saúde do sistema.',
-    whenToUse: 'Prometheus, Grafana',
+    whenToUse: 'Métricas, alertas e painéis',
   },
   {
     type: 'auth_service',

@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { getComponentsForTier } from '@sdq/shared';
+import { getComponentsForTier, mentionsRealBrand } from '@sdq/shared';
+import { runeBlurb } from './blurbs';
 import { RUNE_IDS, runeFile, runePageOf, runePath, type RuneLocale } from './ids';
 import { applyRunesTemplate, renderRunesBody, renderSheet, renderSitemap, type RuneSheets } from './render';
 import { SHEETS_EN } from './sheets/en';
@@ -12,8 +13,6 @@ const LOCALES: RuneLocale[] = ['pt-BR', 'en'];
 const doc = (html: string) => new DOMParser().parseFromString(html, 'text/html');
 const vercel = JSON.parse(readFileSync(resolve(__dirname, '../../../vercel.json'), 'utf8')) as { rewrites: Array<{ source: string; destination: string }> };
 const template = readFileSync(resolve(__dirname, '../../runas.html'), 'utf8');
-/** Real products the sheets must not name (generic examples only). */
-const BRANDS = /\b(redis|kafka|rabbitmq|nginx|cloudflare|aws|amazon|google|azure|netflix|uber|ifood|whatsapp|twitter|instagram|facebook|youtube|postgres|mysql|mongodb|elasticsearch|lambda|s3)\b/i;
 
 describe('fichas das runas (AD-100)', () => {
   it('o catálogo inteiro tem runa na lista, sem faltar nem sobrar', () => {
@@ -40,7 +39,9 @@ describe('fichas das runas (AD-100)', () => {
         expect(labels, `${id}.diagram.hi`).toContain(s.diagram.hi);
         for (const e of s.diagram.edges ?? []) expect(labels, `${id} aresta ${e.from}→${e.to}`).toEqual(expect.arrayContaining([e.from, e.to]));
         const text = [s.what, s.problem, ...s.how, ...s.when, ...s.whenNot, s.cost, s.mistake, s.example, ...s.game, ...(s.versus ?? []).flatMap((v) => [v.title, v.body])].join(' ');
-        expect(text, `${id} cita marca`).not.toMatch(BRANDS);
+        expect(mentionsRealBrand(text), `${id} cita marca`).toBe(false);
+        const blurb = runeBlurb(id, locale);
+        expect(mentionsRealBrand(`${blurb.description} ${blurb.whenToUse}`), `${id} resumo cita marca`).toBe(false);
       }
     });
 

@@ -70,7 +70,7 @@ export const TIER_2_ADDITIONS = [
     label: 'Logging',
     category: 'observability',
     description: 'Agrega logs estruturados para depuração, auditoria e correlação de incidentes.',
-    whenToUse: 'ELK, CloudWatch Logs',
+    whenToUse: 'Busca central de logs',
   },
   {
     type: 'websocket_gateway',

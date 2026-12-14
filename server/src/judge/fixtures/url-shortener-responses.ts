@@ -52,7 +52,7 @@ const CRITICAL_EN: FeedbackBank = {
     {
       title: 'No cache layer',
       explanation: 'Redirect reads will hit the database on every request.',
-      howToImprove: 'Insert Redis between app server and database for hot URLs.',
+      howToImprove: 'Insert an in-memory cache between the app server and the database for hot URLs.',
       whyItMatters: 'URL Shortener read RPS dominates traffic; cache is expected.',
       severity: 'major',
     },
@@ -82,7 +82,7 @@ const CRITICAL_PT: FeedbackBank = {
     {
       title: 'Sem camada de cache',
       explanation: 'Leituras de redirect vão bater no banco a cada requisição.',
-      howToImprove: 'Insira Redis entre o app server e o banco para URLs quentes.',
+      howToImprove: 'Insira um cache em memória entre o app server e o banco para URLs quentes.',
       whyItMatters: 'O RPS de leitura do Encurtador domina o tráfego; cache é esperado.',
       severity: 'major',
     },
@@ -117,7 +117,7 @@ const IMPROVEMENTS_EN: FeedbackBank = {
   ],
   medium: [
     {
-      title: 'Add Redis cache',
+      title: 'Add an in-memory cache',
       explanation: 'Reads dominate URL Shortener traffic.',
       howToImprove: 'Route GET lookups through cache before SQL.',
       whyItMatters: 'Cache absorbs read spikes and protects the database.',
@@ -144,7 +144,7 @@ const IMPROVEMENTS_PT: FeedbackBank = {
   ],
   medium: [
     {
-      title: 'Adicione cache Redis',
+      title: 'Adicione um cache em memória',
       explanation: 'Leituras dominam o tráfego do Encurtador de URL.',
       howToImprove: 'Encaminhe lookups GET pelo cache antes do SQL.',
       whyItMatters: 'O cache absorve picos de leitura e protege o banco.',

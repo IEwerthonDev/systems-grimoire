@@ -54,8 +54,8 @@ export const RULE_TEXTS: Readonly<Record<string, BilingualText>> = {
   ),
   // M2
   'feed.sync_fan_out': tx(
-    { title: 'Fan-out feito na hora do post', why: 'Cada post vai para ~100 timelines: 6.000 posts/s viram 600.000 escritas/s dentro da requisição de quem publicou.', fix: 'Publique o post numa fila (Message Queue ou Kafka) e deixe Workers espalharem nas timelines.' },
-    { title: 'Fan-out done inside the post request', why: 'Each post goes to ~100 timelines: 6,000 posts/s become 600,000 writes/s inside the poster\'s request.', fix: 'Put the post on a queue (Message Queue or Kafka) and let Workers spread it to the timelines.' },
+    { title: 'Fan-out feito na hora do post', why: 'Cada post vai para ~100 timelines: 6.000 posts/s viram 600.000 escritas/s dentro da requisição de quem publicou.', fix: 'Publique o post numa fila (Message Queue ou Event Log) e deixe Workers espalharem nas timelines.' },
+    { title: 'Fan-out done inside the post request', why: 'Each post goes to ~100 timelines: 6,000 posts/s become 600,000 writes/s inside the poster\'s request.', fix: 'Put the post on a queue (Message Queue or Event Log) and let Workers spread it to the timelines.' },
   ),
   'feed.queue_without_consumer': tx(
     { title: 'Fila sem consumidor', why: 'Nada lê da fila: os 6.000 posts/s se acumulam e nenhuma timeline é atualizada.', fix: 'Ligue a fila a um Worker que leia os posts e escreva nas timelines.' },
@@ -75,8 +75,8 @@ export const RULE_TEXTS: Readonly<Record<string, BilingualText>> = {
     { title: 'No open connection to the drivers', why: '100k drivers sending a position every 4 s over HTTP: 25,000 new connections a second just in handshakes.', fix: 'Use a WebSocket Gateway to keep the connections open.' },
   ),
   'delivery.durable_queue': tx(
-    { title: 'Fila do pagamento em memória', why: '~300 pedidos/s no almoço: se o nó da fila reinicia, os eventos de cobrança em memória somem — pedido entregue e nunca cobrado, ou cobrado 2 vezes no replay.', fix: 'Use durabilidade em disco (e fator de replicação 3) na fila ou no Kafka dos eventos de pagamento.' },
-    { title: 'Payment queue in memory', why: '~300 orders/s at lunch: if the queue node restarts, in-memory charge events vanish — an order delivered and never charged, or charged twice on replay.', fix: 'Use disk durability (and replication factor 3) on the queue or Kafka that carries payment events.' },
+    { title: 'Fila do pagamento em memória', why: '~300 pedidos/s no almoço: se o nó da fila reinicia, os eventos de cobrança em memória somem — pedido entregue e nunca cobrado, ou cobrado 2 vezes no replay.', fix: 'Use durabilidade em disco (e fator de replicação 3) na fila ou no Event Log dos eventos de pagamento.' },
+    { title: 'Payment queue in memory', why: '~300 orders/s at lunch: if the queue node restarts, in-memory charge events vanish — an order delivered and never charged, or charged twice on replay.', fix: 'Use disk durability (and replication factor 3) on the queue or Event Log that carries payment events.' },
   ),
   // Archive
   'pastebin.paste_in_sql': tx(

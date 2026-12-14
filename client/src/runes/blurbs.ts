@@ -10,7 +10,7 @@ export interface RuneBlurb {
 /** English short texts of each rune; Portuguese is the catalog's own `description`/`whenToUse` (AD-024). */
 const EN: Record<ComponentType, RuneBlurb> = {
   client_web: { description: 'Web front end that calls your APIs and renders content in the browser.', whenToUse: 'SPAs, websites, web dashboards' },
-  client_mobile: { description: 'Native or hybrid app for iOS and Android.', whenToUse: 'iOS and Android apps' },
+  client_mobile: { description: "Native or hybrid app on the user's phone.", whenToUse: 'Phone apps' },
   dns: { description: 'Turns domain names into the IP addresses of your services.', whenToUse: 'Name resolution' },
   cdn: { description: 'Edge network that caches static content and media close to the user.', whenToUse: 'Cached static files and video' },
   load_balancer: { description: 'Spreads requests across several backend instances.', whenToUse: 'Splitting traffic across replicas' },
@@ -22,7 +22,7 @@ const EN: Record<ComponentType, RuneBlurb> = {
   sql_db: { description: 'Relational database with ACID transactions and a structured schema.', whenToUse: 'Relational data that needs transactions' },
   object_storage: { description: 'Object store for files, media and backups.', whenToUse: 'Files, raw video, backups' },
   message_queue: { description: 'Message queue that decouples producers from consumers.', whenToUse: 'Taking async work off the request' },
-  monitoring: { description: 'Collects metrics and raises alerts, with dashboards of system health.', whenToUse: 'Metrics and alerts (Prometheus, Grafana)' },
+  monitoring: { description: 'Collects metrics and raises alerts, with dashboards of system health.', whenToUse: 'Metrics, alerts and dashboards' },
   auth_service: { description: 'Handles authentication, tokens and user identity.', whenToUse: 'Sign-in and tokens' },
   microservice: { description: 'Small, independent service with a single responsibility and its own deploy.', whenToUse: 'Splitting the system by domain' },
   serverless: { description: 'Function that runs on demand with no servers to manage; you pay per invocation.', whenToUse: 'Spiky or event-driven workloads' },
@@ -33,7 +33,7 @@ const EN: Record<ComponentType, RuneBlurb> = {
   notification: { description: 'Sends push, e-mail or SMS to users asynchronously.', whenToUse: 'Alerts, push, e-mail' },
   reverse_proxy: { description: 'Sits in front of internal backends, taking outside requests and forwarding them.', whenToUse: 'TLS termination, routing' },
   waf: { description: 'Web application firewall that filters attacks such as SQL injection and XSS.', whenToUse: 'Protecting the HTTP edge' },
-  logging: { description: 'Gathers structured logs for debugging, auditing and tracing incidents.', whenToUse: 'Central log search (ELK, CloudWatch Logs)' },
+  logging: { description: 'Gathers structured logs for debugging, auditing and tracing incidents.', whenToUse: 'Central log search' },
   websocket_gateway: { description: 'Holds persistent connections for real-time push and event fan-out.', whenToUse: 'Chat, presence, live event streams' },
   outbox_relay: {
     description: 'Reads the database log or outbox table and publishes to the broker the events stored in the same transaction as the write.',

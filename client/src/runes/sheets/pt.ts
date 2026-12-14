@@ -28,7 +28,7 @@ export const SHEETS_PT: RuneSheets = {
     terms: [{ term: 'RTT', def: 'Round-trip time: quanto tempo um pacote leva pra ir e voltar entre dois pontos.' }],
   },
   client_mobile: {
-    what: 'O app no celular do usuário (iOS ou Android), que fala com o seu backend pela rede móvel ou pelo Wi-Fi.',
+    what: 'O app no celular do usuário (nativo ou híbrido), que fala com o seu backend pela rede móvel ou pelo Wi-Fi.',
     problem: 'Celular perde sinal, troca de antena, dorme em segundo plano. Um app de chat ou de entregas precisa lidar com conexão que cai e volta, e o backend precisa aguentar milhares de celulares reconectando ao mesmo tempo.',
     how: [
       'O app chama a API por HTTPS (normalmente via API Gateway) pra ações comuns: logar, listar, enviar.',

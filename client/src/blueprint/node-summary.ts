@@ -153,7 +153,7 @@ export function cardTags(node: ComponentNode): string[] {
     .slice(0, 2);
 }
 
-/** One sentence about what this node does in this drawing ("Recebe de Rate Limiter e envia para Redis."). */
+/** One sentence about what this node does in this drawing ("Recebe de Rate Limiter e envia para Cache."). */
 export function nodeRoleInDrawing(graph: ArchitectureGraph, nodeId: string): string {
   const byId = new Map(graph.nodes.map((n) => [n.id, n]));
   const names = (ids: string[]): string => {

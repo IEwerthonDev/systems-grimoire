@@ -3,16 +3,7 @@ import type { Locale } from '../../schema/problem';
 import type { Mission } from '../types';
 import { MISSION_FIXTURES, MISSIONS } from './index';
 import { MISSION_PROBLEM_COPY_EN } from './problem-copy';
-
-/** Real brands that must never reach the player (MISSOES-V2 §0.2). Matched as whole words, any case. */
-const BRANDS = [
-  'S3', 'AWS', 'Amazon', 'Azure', 'GCP', 'Google', 'Redis', 'Memcached', 'Kafka', 'RabbitMQ', 'Postgres', 'PostgreSQL', 'MySQL',
-  'Cassandra', 'DynamoDB', 'MongoDB', 'Elasticsearch', 'Nginx', 'Cloudflare', 'CloudFront', 'Akamai', 'Stripe', 'PayPal', 'Twitter',
-  'Facebook', 'Instagram', 'WhatsApp', 'Telegram', 'Messenger', 'Slack', 'Discord', 'TikTok', 'YouTube', 'Netflix', 'Spotify',
-  'iFood', 'Rappi', 'Uber', 'Lyft', 'DoorDash', 'Bitly', 'Bit.ly', 'TinyURL', 'Ticketmaster', 'Airbnb', 'Zoom', 'LinkedIn', 'Pinterest',
-  'Reddit', 'Snapchat', 'Dropbox', 'Yelp', 'Twilio', 'Firebase',
-];
-const PATTERN = new RegExp(`(^|[^\\p{L}\\p{N}])(${BRANDS.map((b) => b.replace(/\./g, '\\.')).join('|')})(?=$|[^\\p{L}\\p{N}])`, 'iu');
+import { mentionsRealBrand } from '../../i18n/real-brands';
 
 /** Every player-facing or judge-facing text of a sheet: bilingual texts, problem copy, rubric prose and node labels. */
 function missionStrings(m: Mission): string[] {
@@ -38,16 +29,16 @@ function missionStrings(m: Mission): string[] {
 
 describe('copy das fichas sem marca real (M-06)', () => {
   it.each(MISSIONS.map((m) => [m.tier, m] as const))('%s: nenhuma string mostra marca da lista negra', (_tier, mission) => {
-    const hits = missionStrings(mission).filter((s) => PATTERN.test(s));
+    const hits = missionStrings(mission).filter((s) => mentionsRealBrand(s));
     expect(hits).toEqual([]);
   });
 
   it('a lista negra pega marca no meio de uma frase e ignora palavras parecidas', () => {
-    expect(PATTERN.test('guarde no S3 da conta')).toBe(true);
-    expect(PATTERN.test('como o iFood faz')).toBe(true);
-    expect(PATTERN.test('Fila (Kafka)')).toBe(true);
-    expect(PATTERN.test('Superman')).toBe(false);
-    expect(PATTERN.test('zoomed')).toBe(false);
+    expect(mentionsRealBrand('guarde no S3 da conta')).toBe(true);
+    expect(mentionsRealBrand('como o iFood faz')).toBe(true);
+    expect(mentionsRealBrand('Fila (Kafka)')).toBe(true);
+    expect(mentionsRealBrand('Superman')).toBe(false);
+    expect(mentionsRealBrand('zoomed')).toBe(false);
   });
 
   it.each(MISSIONS.map((m) => [m.tier, m] as const))('%s: todo texto existe em PT e EN, sem vazio', (_tier, mission) => {
