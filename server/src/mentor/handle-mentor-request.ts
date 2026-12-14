@@ -10,6 +10,7 @@ import {
 import { logRouteError } from '../observability/route-error-log';
 import { BusyError, createConcurrencyGate, type ConcurrencyGate } from '../platform/concurrency';
 import { withTimeout } from '../platform/timeout';
+import { handleInterviewRequest, isInterviewBody } from './interview-request';
 
 export interface MentorHttpResponse {
   status: number;
@@ -36,6 +37,9 @@ export async function handleMentorRequest(
   options: HandleMentorRequestOptions,
 ): Promise<MentorHttpResponse> {
   const env = options.env ?? process.env;
+  if (isInterviewBody(options.body)) {
+    return handleInterviewRequest({ body: options.body, env, llmClient: options.llmClient, gate: options.gate ?? defaultGate(), timeoutMs: options.timeoutMs });
+  }
   const parsed = parseMentorRequestBody(options.body);
   if (!parsed.ok) {
     return {
