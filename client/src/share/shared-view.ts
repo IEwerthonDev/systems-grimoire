@@ -1,4 +1,4 @@
-import { SANDBOX_PROBLEM_ID, formatCompactNumber, getProblem, localizeProblem, percentText, type CanvasNote } from '@sdq/shared';
+import { SANDBOX_PROBLEM_ID, formatCompactNumber, getProblem, localizeProblem, percentText, servesNothing, type CanvasNote } from '@sdq/shared';
 import { NOTE_PROSE_CSS, renderNoteMarkdown } from '../blueprint/note-markdown';
 import type { BlueprintCanvas } from '../blueprint/blueprint-canvas';
 import { POSTIT_CSS, postitTilt } from '../blueprint/notes-layer';
@@ -182,7 +182,7 @@ export function mountSharedView(container: HTMLElement, options: SharedViewOptio
   const rows: Array<[string, string]> = [
     [t('shareLink.stat.load'), `${formatCompactNumber(stats.loadRps, lang)} req/s`],
     [t('shareLink.stat.served'), `${formatCompactNumber(stats.servedRps, lang)} req/s`],
-    [t('shareLink.stat.latency'), `${stats.p95LatencyMs} ms`],
+    [t('shareLink.stat.latency'), servesNothing(stats) ? '—' : `${stats.p95LatencyMs} ms`],
     [t('shareLink.stat.availability'), percentText(stats.availabilityPct.toLocaleString(lang), lang)],
   ];
   for (const [label, value] of rows) {

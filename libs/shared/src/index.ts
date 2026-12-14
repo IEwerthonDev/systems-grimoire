@@ -414,7 +414,7 @@ export {
   parseSharePublish,
 } from './share/shared-design';
 export type { ShareLang, SharedDesign, SharePublishParse } from './share/shared-design';
-export { computeShareStats, formatCompactNumber } from './share/share-stats';
+export { computeShareStats, formatCompactNumber, servesNothing } from './share/share-stats';
 export { BRAND_SPIRAL, RUNES_V2 } from './runes/runes-v2';
 export type { ShareStats } from './share/share-stats';
 export { computeShareVerdict, parseShareVerdict, shareFindingTexts, SHARE_VERDICT_TOP } from './share/share-verdict';

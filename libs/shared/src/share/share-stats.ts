@@ -25,6 +25,11 @@ export function computeShareStats(graph: ArchitectureGraph): ShareStats {
   };
 }
 
+/** Recebe carga e não atende nada a tempo (ex.: espera da sala de espera acima de 30 s, AD-161): não há latência a mostrar. */
+export function servesNothing(stats: ShareStats): boolean {
+  return stats.nodes > 0 && stats.loadRps > 0 && stats.servedRps === 0;
+}
+
 /** 1234 → "1,2k"; 2500000 → "2,5M" (vírgula em PT, ponto em EN). */
 export function formatCompactNumber(value: number, locale: 'pt-BR' | 'en'): string {
   const sep = locale === 'en' ? '.' : ',';

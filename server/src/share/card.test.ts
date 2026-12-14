@@ -251,6 +251,25 @@ describe('sala de espera na prévia: o que de fato passa (AD-161 + AD-163)', () 
     expect(rowAfter(layoutShareCard(room('wait', 'en')), 'Lets through')).toBe('2.5k req/s');
   });
 
+  it('espera acima de 30 s (tudo falha): a prévia não mostra latência de 0 ms, diz que nada é atendido a tempo, em PT e EN', () => {
+    const at = (rps: number, lang?: 'en'): SharedDesign => {
+      const d = room('wait', lang);
+      return { ...d, graph: { ...d.graph, simulation: { ...d.graph.simulation!, rps } } };
+    };
+    const flood = (lang?: 'en') => at(5000, lang);
+    const pt = layoutShareCard(flood());
+    expect(pt.stats.servedRps).toBe(0);
+    expect(pt.texts.some((t) => t.text === '0 ms')).toBe(false);
+    expect(rowAfter(pt, 'p95')).toBeNull();
+    expect(rowAfter(pt, 'Atende a tempo')).toBe('0 req/s');
+    expect(shareDescription(flood())).not.toContain('0 ms');
+    expect(shareDescription(flood())).toContain('Atende a tempo 0 req/s');
+    const en = layoutShareCard(flood('en'));
+    expect(rowAfter(en, 'Served in time')).toBe('0 req/s');
+    expect(shareDescription(flood('en'))).toContain('Served in time 0 req/s');
+    expect(rowAfter(layoutShareCard(at(3000)), 'p95')).toMatch(/^[1-9]\d* ms$/);
+  });
+
   it('sem sala de espera (429 no excesso), segue "Aguenta até" com a capacidade', () => {
     const h = statusHeadroom(room('reject').graph, null)!;
     expect(waitingRoomPass(h)).toBeNull();

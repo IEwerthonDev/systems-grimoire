@@ -8,6 +8,7 @@ import {
   localizeProblem,
   RUNES_V2,
   SANDBOX_PROBLEM_ID,
+  servesNothing,
   statusHeadroom,
   waitingRoomPass,
   type ComponentType,
@@ -161,6 +162,7 @@ const COPY = {
     letsThrough: 'Deixa passar',
     loadOnly: 'Carga',
     p95: 'p95',
+    servedInTime: 'Atende a tempo',
     status: { PASS: 'Aprovado', PARTIAL: 'Parcial', FAIL: 'Reprovado' },
     sealed: 'com selo',
     score: 'nota do juiz',
@@ -180,6 +182,7 @@ const COPY = {
     letsThrough: 'Lets through',
     loadOnly: 'Load',
     p95: 'p95',
+    servedInTime: 'Served in time',
     status: { PASS: 'Passed', PARTIAL: 'Partial', FAIL: 'Failed' },
     sealed: 'sealed',
     score: "judge's score",
@@ -242,9 +245,14 @@ export function shareDescription(design: SharedDesign, stats: ShareStats = compu
   const c = COPY[lang];
   const parts = [missionTitle(design.problemId, lang), c.pieces(stats.nodes, stats.edges)];
   if (stats.nodes > 0) {
-    parts.push(`${c.load} ${formatCompactNumber(stats.loadRps, lang)} req/s`, `${c.latency} ${stats.p95LatencyMs} ms`);
+    parts.push(`${c.load} ${formatCompactNumber(stats.loadRps, lang)} req/s`, latencyPart(stats, lang).join(' '));
   }
   return parts.join(' · ');
+}
+
+function latencyPart(stats: ShareStats, lang: ShareLang): [string, string] {
+  const c = COPY[lang];
+  return servesNothing(stats) ? [c.servedInTime, '0 req/s'] : [c.latency, `${stats.p95LatencyMs} ms`];
 }
 
 /**
@@ -605,7 +613,7 @@ export function layoutShareCard(design: SharedDesign, options: ShareCardOptions 
   if (hasNumbers) {
     const rows: Array<[string, string]> = [
       capacityRow(design, stats, lang),
-      [c.p95, `${stats.p95LatencyMs} ms`],
+      servesNothing(stats) ? [c.servedInTime, '0 req/s'] : [c.p95, `${stats.p95LatencyMs} ms`],
     ];
     y += gap.numbers;
     rows.forEach(([label, value], i) => {
