@@ -1,15 +1,23 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getMission, getProblem, localizeProblem, MISSION_FIXTURES } from '@sdq/shared';
 import { mountPhaseNavigation } from './phase-navigation';
 import { getRequirements, getSession, resetSessionStore, setGraph } from './session-store';
 import { manualClock } from '../mission/manual-clock';
 import { setLocale } from '../i18n/locale';
-import { filterMissionSimChange, promisedSlo } from './mission-contract';
+import { filterMissionSimChange, metricsSlo, promisedSlo } from './mission-contract';
 import { loadProgressState } from '../storage/progress';
 
 const q = (root: ParentNode, id: string) => root.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 
 describe('mission contract helpers', () => {
+  it('Métricas: the p99 SLO is the mission goal (F1 80 ms, 120 ms with a Mobile App), not the generic 200 ms', () => {
+    const f1 = getMission('url-shortener')!;
+    expect(metricsSlo(f1, { availabilityTarget: 99.9 }).latencyP99TargetMs).toBe(80);
+    expect(metricsSlo(f1, { availabilityTarget: 99.9 }, { mobile: true }).latencyP99TargetMs).toBe(120);
+    expect(metricsSlo(f1, { availabilityTarget: 99.9, latencyP99TargetMs: 200 }).latencyP99TargetMs).toBe(80);
+    expect(metricsSlo(undefined, { availabilityTarget: 99.5 })).toEqual({ availabilityTarget: 99.5 });
+  });
+
   it('the SLO is what the player promised; nothing promised keeps only the availability fallback', () => {
     expect(promisedSlo(['Redirecionamento com p99 ≤ 80 ms', 'Disponibilidade ≥ 99,9 %'], 99)).toEqual({ availabilityTarget: 99.9, latencyP99TargetMs: 80 });
     expect(promisedSlo([], 99.5)).toEqual({ availabilityTarget: 99.5 });
@@ -82,6 +90,22 @@ describe('the single briefing step and the live contract (F1, F3)', () => {
     const total = getProblem('rate-limiter')!.suggestedRequirements!;
     expect(q(container, 'contract-count')!.textContent).toBe(`${total.functional.length + total.nonFunctional.length} de ${total.functional.length + total.nonFunctional.length} cumpridos`);
     expect(panel.querySelectorAll('li[data-status="out_of_scope"]').length).toBe(mission.contract.decoys.length);
+  });
+
+  it('Métricas in F1 with nothing promised shows the mission p99 goal (≤ 80 ms, 120 with a Mobile App)', async () => {
+    const { getGameState } = await import('../test-hook');
+    const clock = manualClock();
+    mountPhaseNavigation(container, { problemId: 'url-shortener', mode: 'study', missionClock: clock });
+    q(container, 'brief-step-skip')!.click();
+    q(container, 'brief-step-skip-confirm')!.click();
+    const great = MISSION_FIXTURES['url-shortener/great']!;
+    setGraph(great);
+    clock.advance(1_000);
+    const latency = () => getGameState().liveMetrics?.slo.find((s) => s.id === 'latency_p99')?.target;
+    await vi.waitFor(() => expect(latency()).toBe('≤ 80ms'));
+    setGraph({ ...great, nodes: great.nodes.map((n) => (n.type === 'client_web' ? { ...n, type: 'client_mobile' } : n)) });
+    clock.advance(1_000);
+    await vi.waitFor(() => expect(latency()).toBe('≤ 120ms'));
   });
 
   it('nothing promised: the contract says 25 points stay at zero', () => {

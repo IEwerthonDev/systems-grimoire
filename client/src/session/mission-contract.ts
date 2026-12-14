@@ -130,6 +130,16 @@ export function promisedSlo(nonFunctional: readonly string[], fallbackAvailabili
   };
 }
 
+/**
+ * The Métricas tab grades p99 against the mission's own goal (F1: 80 ms, 120 ms with a Mobile App, AD-159), not a
+ * generic 200 ms; with no p99 goal in the mission it keeps what the player promised.
+ */
+export function metricsSlo(mission: Mission | undefined, promised: SloTargetsLike, options: SloOptions = {}): SloTargetsLike {
+  const gauge = mission?.objective.gauges.find((g) => g.metric === 'p99');
+  if (!gauge) return promised;
+  return { ...promised, latencyP99TargetMs: options.mobile && gauge.mobileTarget !== undefined ? gauge.mobileTarget : gauge.target };
+}
+
 /** C4: in a mission the player only moves running and speed; any other change to the load is dropped. */
 export function filterMissionSimChange(partial: Partial<SimulationSettings>): Partial<SimulationSettings> {
   const out: Partial<SimulationSettings> = {};

@@ -119,6 +119,7 @@ import {
   mentorRequirements,
   missionSimulationFix,
   promisedSlo,
+  metricsSlo,
 } from './mission-contract';
 import { bindPaletteButton, createPaletteButton, setPaletteButtonLabel } from '../ui/palette-button';
 import { capacityText, mountCanvasLayout, setZoomReadout, type CanvasLayout, type CanvasLeftPanel, type CanvasPanelTab, type CanvasTabId } from '../ui/canvas-layout';
@@ -820,7 +821,7 @@ export function mountPhaseNavigation(
         ? { eventId: state.activeChaosEvent, targetNodeId: state.chaosTargetNodeId ?? undefined }
         : null;
     const evaluation = evaluateSimulation(g, chaos);
-    const metrics = deriveLiveMetrics(g, evaluation, resolveSloTargets());
+    const metrics = deriveLiveMetrics(g, evaluation, metricsSlo(mission, resolveSloTargets(), { mobile: g.nodes.some((n) => n.type === 'client_mobile') }));
     setLiveMetrics(metrics);
     liveMetricsPanel?.sync(metrics);
   };
