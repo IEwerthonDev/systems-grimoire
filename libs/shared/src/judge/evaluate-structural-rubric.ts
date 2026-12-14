@@ -60,14 +60,16 @@ function presentTypes(graph: ArchitectureGraph): Set<string> {
   return new Set(graph.nodes.map((n) => n.type));
 }
 
+const withArticle = (name: string): string => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`;
+
 function missingComponentMessage(type: string, locale: Locale, severity: 'blocker' | 'major' = 'blocker'): FeedbackItem {
   const name = componentDisplayName(type);
   const purpose = componentPurpose(type, locale);
   if (locale === 'en') {
     return {
       title: `Missing ${name}`,
-      explanation: `This mission expects a ${name} in the design${purpose ? `: it ${purpose}` : ''}.`,
-      howToImprove: `Add a ${name} and connect it on the request path.`,
+      explanation: `This mission expects ${withArticle(name)} in the design${purpose ? `: it ${purpose}` : ''}.`,
+      howToImprove: `Add ${withArticle(name)} and connect it on the request path.`,
       whyItMatters: severity === 'blocker' ? 'Without it the design does not pass.' : 'Without it the score loses points; the mission goals say whether the design still holds.',
       severity,
       relatedComponents: [type],
@@ -104,7 +106,7 @@ function presentComponentStrength(type: string, locale: Locale): FeedbackItem {
       title: `Includes ${name}`,
       explanation: `The graph includes the expected ${name} component.`,
       howToImprove: 'Keep this component on the critical path as you refine scale.',
-      whyItMatters: componentPurpose(type, 'en') ? `A ${name} ${componentPurpose(type, 'en')}.` : 'This mission expects it.',
+      whyItMatters: componentPurpose(type, 'en') ? `${withArticle(name).replace(/^a/, 'A')} ${componentPurpose(type, 'en')}.` : 'This mission expects it.',
       relatedComponents: [type],
     };
   }

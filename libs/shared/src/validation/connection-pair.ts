@@ -87,7 +87,7 @@ export function assessConnectionPair(
     return assess(
       'invalid',
       'Stores não enviam tráfego de usuário para o client — o fluxo é client → edge/compute → data.',
-      'Data stores do not send user traffic to clients — flow is client → edge/compute → data.',
+      'Data stores do not send user traffic to clients — the flow is client → edge/compute → data.',
     );
   }
 
@@ -151,7 +151,7 @@ export function assessConnectionPair(
     return assess(
       'warn',
       'CDN → DB é incomum; CDN costuma falar com origin (object storage/app).',
-      'CDN → DB is unusual; CDNs usually hit origin (object storage/app).',
+      'CDN → DB is unusual; CDNs usually fetch from the origin (object storage/app).',
     );
   }
 

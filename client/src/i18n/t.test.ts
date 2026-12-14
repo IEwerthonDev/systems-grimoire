@@ -82,4 +82,9 @@ describe('UI string catalogs + t()', () => {
     expect(t('library.action.sandbox', 'en')).toBe('Open the lab');
     expect(t('library.action.sandbox', 'pt-BR')).toBe('Abrir laboratório');
   });
+
+  it('the English catalog has no Portuguese accents left (the panel is the Grimoire in EN)', () => {
+    const leftovers = Object.entries(CATALOG_EN).filter(([, v]) => /[ãõçáéíóúâêô]/i.test(String(v)));
+    expect(leftovers).toEqual([]);
+  });
 });

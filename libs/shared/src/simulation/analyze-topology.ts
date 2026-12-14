@@ -200,7 +200,7 @@ export function analyzePaths(graph: ArchitectureGraph): ArchitectureFinding[] {
         'major',
         orphans.map((n) => n.id),
         `Nenhum cliente chega a ${names} seguindo as setas: ${orphans.length} peça(s) paga(s) que não recebe(m) tráfego.`,
-        `No client reaches ${names} by following the arrows: ${orphans.length} paid piece(s) that get no traffic.`,
+        `No client reaches ${names} by following the arrows: ${orphans.length} paid ${orphans.length === 1 ? 'piece that gets' : 'pieces that get'} no traffic.`,
       ),
     );
   }
@@ -358,7 +358,7 @@ export function analyzeQueueLag(graph: ArchitectureGraph, evaluation: Simulation
         'major',
         [id, ...consumers.map((c) => c.id), ...stores.map((s) => s.id)],
         `${nameOf(queue)} acumula: chega mais do que ${names || 'os consumidores'} consegue(m) puxar no ritmo máximo. Nada é recusado, mas o lag passa de ${fmtSeconds(lag, 'pt-BR')} s em 1 minuto e não para de crescer. ${fixPt}`,
-        `${nameOf(queue)} is backing up: more arrives than ${names || 'the consumers'} can pull at full pace. Nothing is refused, but the lag passes ${fmtSeconds(lag, 'en-US')} s within a minute and keeps growing. ${fixEn}`,
+        `${nameOf(queue)} is backing up: more arrives than ${names || 'the consumers'} can pull at full pace. Nothing is refused, but the lag goes past ${fmtSeconds(lag, 'en-US')} s within a minute and keeps growing. ${fixEn}`,
       ),
     );
   }
@@ -550,7 +550,7 @@ export function analyzeTopology(
         'major',
         nodesOf(normalized.nodes, 'sql_db', 'nosql_db').map((d) => d.id),
         'Muitas escritas síncronas app→DB sem fila/worker — risco de gargalo e acoplamento.',
-        'High sync writes app→DB without a queue/worker — bottleneck and coupling risk.',
+        'Heavy synchronous app→DB writes with no queue/worker — bottleneck and coupling risk.',
       ),
     );
   }

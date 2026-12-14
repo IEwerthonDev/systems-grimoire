@@ -76,7 +76,7 @@ export const RULE_TEXTS: Readonly<Record<string, BilingualText>> = {
   ),
   'delivery.durable_queue': tx(
     { title: 'Fila do pagamento em memória', why: '~300 pedidos/s no almoço: se o nó da fila reinicia, os eventos de cobrança em memória somem — pedido entregue e nunca cobrado, ou cobrado 2 vezes no replay.', fix: 'Use durabilidade em disco (e fator de replicação 3) na fila ou no Kafka dos eventos de pagamento.' },
-    { title: 'Payment queue in memory', why: '~300 orders/s at lunch: if the queue node restarts, in-memory charge events vanish — an order delivered and never charged, or charged 2 times on replay.', fix: 'Use disk durability (and replication factor 3) on the queue or Kafka that carries payment events.' },
+    { title: 'Payment queue in memory', why: '~300 orders/s at lunch: if the queue node restarts, in-memory charge events vanish — an order delivered and never charged, or charged twice on replay.', fix: 'Use disk durability (and replication factor 3) on the queue or Kafka that carries payment events.' },
   ),
   // Archive
   'pastebin.paste_in_sql': tx(
@@ -185,7 +185,7 @@ export const FINDING_TEXTS: Readonly<Record<FindingCode, BilingualText>> = {
   ),
   MISSING_MQ: tx(
     { title: 'Escrita síncrona num banco sob pressão', why: 'O banco escrito na requisição já passa de ~80\u00a0% de uso; cada pico vira erro para o usuário.', fix: 'Passe as escritas por uma fila e deixe Workers gravarem no ritmo do banco.' },
-    { title: 'Synchronous writes into a stressed database', why: 'The database written inside the request is already above ~80% utilisation; every peak becomes a user-facing error.', fix: 'Send writes through a queue and let Workers write at the database\'s pace.' },
+    { title: 'Synchronous writes into a stressed database', why: 'The database written inside the request is already above ~80% utilization; every peak becomes a user-facing error.', fix: 'Send writes through a queue and let Workers write at the database\'s pace.' },
   ),
   NO_LB: tx(
     { title: 'Réplicas sem balanceador', why: 'Com 2 ou mais réplicas e nenhum balanceador, todo o tráfego cai numa só.', fix: 'Ponha um Load Balancer ou API Gateway na frente das réplicas.' },
@@ -205,7 +205,7 @@ export const FINDING_TEXTS: Readonly<Record<FindingCode, BilingualText>> = {
   ),
   BOTTLENECK: tx(
     { title: 'Peça acima da capacidade', why: 'A peça recebe mais req/s do que atende (uso acima de 100\u00a0%): fila e erro.', fix: 'Dê réplicas ou partições, ou tire tráfego dela com cache ou fila.' },
-    { title: 'Piece over capacity', why: 'The piece gets more req/s than it serves (utilisation above 100%): queueing and errors.', fix: 'Give it replicas or partitions, or take traffic off it with a cache or a queue.' },
+    { title: 'Piece over capacity', why: 'The piece gets more req/s than it serves (utilization above 100%): queueing and errors.', fix: 'Give it replicas or partitions, or take traffic off it with a cache or a queue.' },
   ),
   OVERPROVISION: tx(
     { title: 'Peças caras para pouca carga', why: 'Abaixo de 100 req/s, CDN + busca + log de eventos custam mais do que resolvem.', fix: 'Tire o que não carrega carga.' },
@@ -217,7 +217,7 @@ export const FINDING_TEXTS: Readonly<Record<FindingCode, BilingualText>> = {
   ),
   QUEUE_BACKLOG: tx(
     { title: 'Peça perto do limite', why: 'Acima de ~80\u00a0% de uso a fila interna cresce e a latência sobe antes da queda.', fix: 'Dê folga: mais réplicas, ou menos tráfego chegando.' },
-    { title: 'Piece near its limit', why: 'Above ~80% utilisation the internal queue grows and latency rises before collapse.', fix: 'Add headroom: more replicas, or less traffic arriving.' },
+    { title: 'Piece near its limit', why: 'Above ~80% utilization the internal queue grows and latency rises before collapse.', fix: 'Add headroom: more replicas, or less traffic arriving.' },
   ),
   UNREACHABLE: tx(
     { title: 'Peças que nenhum cliente alcança', why: 'Seguindo as setas, o cliente nunca chega a elas: 0 req/s de trabalho e custo cheio.', fix: 'Ligue-as num caminho da requisição ou tire-as.' },
