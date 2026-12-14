@@ -4,10 +4,17 @@ import { expect, test, type Page } from '@playwright/test';
 const noSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => window.localStorage.setItem('sdq-intro-seen', '1'));
+  await page.addInitScript(() => {
+    window.localStorage.setItem('sdq-intro-seen', '1');
+    window.localStorage.setItem('sdq-ultimato-intro-count', '99');
+  });
 });
 
-for (const [path, testId] of [['/', 'landing-palette-open'], ['/play', 'library-palette-open']] as const) {
+for (const [path, testId] of [
+  ['/', 'landing-palette-open'],
+  ['/play', 'library-palette-open'],
+  ['/play?ultimato=daily', 'run-palette-open'],
+] as const) {
   test(`${path}: botão de toque e seletor dentro da tela`, { tag: '@smoke' }, async ({ page }) => {
     await page.goto(path);
     const btn = page.getByTestId(testId);

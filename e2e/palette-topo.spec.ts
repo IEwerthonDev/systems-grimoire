@@ -63,3 +63,18 @@ test('/play: a escolha no Quadro é a mesma das Configurações', { tag: '@smoke
   await page.getByTestId('settings-open').click();
   await expect(page.getByTestId('settings-palette-frost')).toBeChecked();
 });
+
+test('/play?ultimato=daily: a corrida aberta por link também tem o botão da paleta no topo', async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem('sdq-ultimato-intro-count', '99'));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/play?ultimato=daily');
+  await expect.poll(() => page.evaluate(() => window.__GAME_STATE__?.phase ?? null)).toBe('canvas');
+  const btn = page.getByTestId('run-palette-open');
+  await expect(btn).toBeVisible();
+  await expect(btn).toHaveAttribute('aria-label', 'Trocar a paleta de cores');
+  await btn.click();
+  await page.getByTestId('palette-choice-parchment').click();
+  await expect.poll(() => palette(page)).toBe('parchment');
+  expect(await stored(page)).toBe('parchment');
+  await expect(btn).toBeFocused();
+});

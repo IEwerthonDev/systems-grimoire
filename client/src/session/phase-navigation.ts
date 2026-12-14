@@ -119,6 +119,7 @@ import {
   missionSimulationFix,
   promisedSlo,
 } from './mission-contract';
+import { bindPaletteButton, createPaletteButton, setPaletteButtonLabel } from '../ui/palette-button';
 import { capacityText, mountCanvasLayout, waitingRoomReadout, setZoomReadout, type CanvasLayout, type CanvasLeftPanel, type CanvasPanelTab, type CanvasTabId } from '../ui/canvas-layout';
 import { bindCanvasShortcuts, mountShortcutsDialog, type CanvasMode } from '../ui/canvas-shortcuts';
 import { mountCommandPalette, type CanvasCommand } from '../ui/command-palette';
@@ -154,7 +155,7 @@ import {
   subscribeSessionChanges,
 } from './session-store';
 import { bindDraftAutosave, type SessionDraft } from './draft';
-import { isTouchLayout } from '../ui/breakpoints';
+import { isTouchLayout, MQ } from '../ui/breakpoints';
 import { CANVAS_ADD_HERE_EVENT } from '../blueprint/blueprint-canvas';
 import { rogueTestState, type RogueController, type RogueStart } from '../rogue/rogue-controller';
 import { mountRogueChrome, type RogueChrome, type RogueTimer } from '../rogue/rogue-session';
@@ -1353,10 +1354,12 @@ export function mountPhaseNavigation(
   const introLink = document.createElement('a');
   introLink.href = '/';
   introLink.setAttribute('data-testid', 'canvas-intro-link');
+  const runPaletteButtonRef: { current: HTMLButtonElement | null } = { current: null };
   const labelCanvasChrome = (): void => {
     problemBtn.textContent = t('canvas.problem');
     problemMenuBtn.textContent = t('canvas.problem');
     introLink.textContent = t('canvas.introLink');
+    if (runPaletteButtonRef.current) setPaletteButtonLabel(runPaletteButtonRef.current, t('palettePicker.button'));
     if (budgetPurse) refreshFindings();
   };
   labelCanvasChrome();
@@ -1799,6 +1802,25 @@ export function mountPhaseNavigation(
     onClosePalette: () => palette.close(),
   });
   canvasLayoutRef.current = canvasLayout;
+  /* AD-148: o Ultimato no /play tem o botão da paleta no topo, também a corrida aberta direto por link */
+  const runPaletteButton = isRogue ? createPaletteButton(t('palettePicker.button'), 'run-palette-open') : null;
+  const unbindRunPalette = runPaletteButton ? bindPaletteButton(runPaletteButton, { locale: () => getLocale() }) : () => undefined;
+  /*
+   * No toque vai antes do "Mais ações" (cabe nos 360 px). No desktop o status do Ultimato ocupa a direita
+   * inteira, então ele fica depois do Início, antes do título (o título é que encolhe com reticências).
+   */
+  const placeRunPalette = (): void => {
+    if (!runPaletteButton) return;
+    const touch = isTouchLayout();
+    /* o Início entra no slot a cada volta ao canvas (placeBackButton): a ordem do flex mantém o botão depois dele */
+    runPaletteButton.style.order = touch ? '' : '1';
+    const host = touch ? sessionHeader.trailingSlot : sessionHeader.leadingSlot;
+    if (runPaletteButton.parentElement !== host) host.prepend(runPaletteButton);
+  };
+  placeRunPalette();
+  const touchQuery = runPaletteButton && typeof matchMedia === 'function' ? matchMedia(MQ.touch) : null;
+  touchQuery?.addEventListener?.('change', placeRunPalette);
+  runPaletteButtonRef.current = runPaletteButton;
   syncMissionChrome();
   canvasLayout.setRailBadge('versions', versionsDrawer.count());
   const leftObserver =
@@ -2527,6 +2549,8 @@ export function mountPhaseNavigation(
         if (zoomBar) blueprintRoot.append(zoomBar);
       }
       unbindCanvasShortcuts();
+      unbindRunPalette();
+      touchQuery?.removeEventListener?.('change', placeRunPalette);
       leftObserver?.disconnect();
       commandPalette.destroy();
       shortcutsDialog.destroy();
