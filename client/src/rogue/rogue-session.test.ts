@@ -199,7 +199,8 @@ describe('Ultimato HUD, tab and waves (T18)', () => {
     const c = mountRun(24);
     wholeWave();
     expect(window.__GAME_STATE__.rogue).toMatchObject({ round: 2, status: 'building', lastWave: { round: 1 } });
-    expect(q('[data-testid="rogue-wave-result"]')!.textContent).toContain('Onda 1');
+    expect(q('[data-testid="rogue-last-wave"]')!.textContent).toContain('Onda 1');
+    expect(q('[data-testid="rogue-wave-result"]')).toBeNull();
     expect(getGraph().simulation?.rps).toBe(1450);
     wholeWave();
     expect(c.status()).toBe('crossroads');

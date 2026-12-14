@@ -1730,6 +1730,7 @@ export function mountPhaseNavigation(
     palette.focusSearch();
   };
   const toggleSimulation = (): void => {
+    if (isRogue) return;
     applySimPartial({ running: !(getGraph().simulation?.running ?? false) });
   };
   const addFromCommand = (type: ComponentType): void => {
@@ -1772,7 +1773,7 @@ export function mountPhaseNavigation(
       diagram: t('canvas.mode.diagram'),
     };
     return [
-      { id: 'simulate', group: 'action', label: t(running ? 'sim.stop' : 'sim.start'), keys: 'Shift+Enter', run: toggleSimulation },
+      ...(isRogue ? [] : [{ id: 'simulate', group: 'action' as const, label: t(running ? 'sim.stop' : 'sim.start'), keys: 'Shift+Enter', run: toggleSimulation }]),
       { id: 'search', group: 'action', label: t('cmd.searchGrimoire'), keys: '/', run: focusGrimoireSearch },
       { id: 'fit', group: 'action', label: t('canvas.fit'), keys: 'F', run: () => blueprint?.fitToView() },
       { id: 'zoom-in', group: 'action', label: t('cmd.zoomIn'), keys: '+', run: () => blueprint?.zoomBy(0.1) },

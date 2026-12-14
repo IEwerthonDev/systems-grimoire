@@ -2,7 +2,7 @@ import { boonActsOn, waveSoFar, type ArchitectureGraph, type CurseId, type RunLo
 import { t, tReplace } from '../i18n/t';
 import { publishFx } from '../vfx/fx-bus';
 import { mountRogueHud, type RogueHud } from '../ui/rogue-hud';
-import { mountRoguePanel, lastWaveText, type RoguePanel } from '../ui/rogue-panel';
+import { mountRoguePanel, type RoguePanel } from '../ui/rogue-panel';
 import { ROGUE_SCREENS, type RogueScreen, type RogueScreens } from '../ui/rogue-screens';
 import { curseLabel } from '../ui/rogue-format';
 import { mountRogueCodex, type RogueCodex } from '../ui/rogue-codex';
@@ -406,8 +406,6 @@ export function mountRogueChrome(options: RogueChromeOptions): RogueChrome {
       const record = change.state.rounds[change.state.rounds.length - 1];
       if (record) {
         wave.play(record, change.state, () => undefined);
-        const text = lastWaveText(c.state());
-        if (text && c.status() === 'building') options.notify(text, 'rogue-wave-result');
       }
     }
     if (change.state.status === 'building') {

@@ -116,9 +116,9 @@ function injectStyles(): void {
       z-index: 14;
     }
     html.sdq-rogue-on #blueprint-root { top: calc(var(--cv-top) + var(--cv-hud, 0px) + var(--cv-incident, 44px)) !important; }
-    html.sdq-rogue-live .sdq-sim-controls__start,
-    html.sdq-rogue-live .sdq-sim-controls__clock,
-    html.sdq-rogue-live .sdq-sim-controls__speed { display: none !important; }
+    html.sdq-rogue-on .sdq-sim-controls__start,
+    html.sdq-rogue-on .sdq-sim-controls__clock,
+    html.sdq-rogue-on .sdq-sim-controls__speed { display: none !important; }
     html.sdq-rogue-on .sdq-sim-controls__rps,
     html.sdq-rogue-on .sdq-sim-controls__field--traffic,
     html.sdq-rogue-on .sdq-sim-controls__field--rw { display: none !important; }

@@ -89,7 +89,7 @@ test('Ultimato no toque: cartas sobre o canvas, carrossel em pé, lado a lado de
   await expect.poll(async () => (await rogue(page))?.status).toBe('building');
 });
 
-test('Ultimato no toque: "Soltar a horda" (prévia) e "Iniciar onda" cabem inteiros na tela, sem se cobrir', async ({ page }) => {
+test('Ultimato no toque: um botão só de tempo (AD-111): "Iniciar onda" cabe inteiro e não há "Soltar a horda" ao lado', async ({ page }) => {
   await page.addInitScript((progress) => {
     window.localStorage.setItem('sdq-progress', progress);
     window.localStorage.setItem('sdq-intro-seen', '1');
@@ -97,21 +97,14 @@ test('Ultimato no toque: "Soltar a horda" (prévia) e "Iniciar onda" cabem intei
   await page.goto('/play?ultimato=123');
   test.skip(!(await page.getByTestId('rogue-hud').waitFor({ state: 'attached', timeout: 10_000 }).then(() => true, () => false)), 'Ultimato desligado neste build (VITE_ULTIMATUM_ENABLED)');
   await expect(page.getByTestId('rogue-start-wave')).toBeVisible();
-  await expect(page.getByTestId('sim-start')).toBeVisible();
+  await expect(page.getByTestId('sim-start')).toBeHidden();
   const m = await page.evaluate(() => {
-    const box = (id: string) => {
-      const el = document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
-      const r = el.getBoundingClientRect();
-      return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, fits: el.scrollWidth <= el.clientWidth + 1 };
-    };
-    return { sim: box('sim-start'), wave: box('rogue-start-wave'), vw: window.innerWidth, vh: window.innerHeight };
+    const el = document.querySelector<HTMLElement>('[data-testid="rogue-start-wave"]')!;
+    const r = el.getBoundingClientRect();
+    return { left: r.left, right: r.right, bottom: r.bottom, fits: el.scrollWidth <= el.clientWidth + 1, vw: window.innerWidth, vh: window.innerHeight };
   });
-  for (const b of [m.sim, m.wave]) {
-    expect(b.left).toBeGreaterThanOrEqual(0);
-    expect(b.right).toBeLessThanOrEqual(m.vw + 0.5);
-    expect(b.bottom).toBeLessThanOrEqual(m.vh + 0.5);
-    expect(b.fits).toBe(true);
-  }
-  const apart = m.sim.right <= m.wave.left + 1 || m.wave.right <= m.sim.left + 1 || m.sim.bottom <= m.wave.top + 1 || m.wave.bottom <= m.sim.top + 1;
-  expect(apart).toBe(true);
+  expect(m.left).toBeGreaterThanOrEqual(0);
+  expect(m.right).toBeLessThanOrEqual(m.vw + 0.5);
+  expect(m.bottom).toBeLessThanOrEqual(m.vh + 0.5);
+  expect(m.fits).toBe(true);
 });
