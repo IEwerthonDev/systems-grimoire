@@ -50,3 +50,31 @@ test('passo único, carga da missão e prometido × entregue no toque', async ({
   await page.getByTestId('result-contract').scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${PRINTS}/${info.project.name}-03-resultado-prometido-x-entregue.png` });
 });
+
+test('requisitos no toque: chip rolado até a vista não fica sob o Início nem sob a barra de passos', async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem('sdq-intro-seen', '1'));
+  await page.goto('/play');
+  await page.getByTestId('problem-study-url-shortener').click();
+  await openPlanning(page);
+  await page.getByTestId('estimate-continue').click();
+  await expect.poll(() => page.evaluate(() => window.__GAME_STATE__.phase)).toBe('requirements');
+  const chips = page.locator('[data-suggestion-text]');
+  expect(await chips.count()).toBeGreaterThan(3);
+  const covered = await page.evaluate(() => {
+    const step = document.querySelector<HTMLElement>('[data-testid="brief-step"]')!;
+    const bar = step.querySelector<HTMLElement>('.sdq-brief-step__bar')!;
+    const back = document.querySelector<HTMLElement>('[data-testid="phase-back"]');
+    const out: string[] = [];
+    for (const chip of document.querySelectorAll<HTMLElement>('[data-suggestion-text]')) {
+      step.scrollTop = step.scrollHeight;
+      chip.scrollIntoView({ block: 'start' });
+      const c = chip.getBoundingClientRect();
+      const b = bar.getBoundingClientRect();
+      if (c.top < b.bottom - 0.5) out.push(`${chip.dataset.suggestionText} sob a barra (${c.top} < ${b.bottom})`);
+      const k = back?.getBoundingClientRect();
+      if (k && k.height > 0 && c.top < k.bottom && c.bottom > k.top && c.left < k.right && c.right > k.left) out.push(`${chip.dataset.suggestionText} sob o Início`);
+    }
+    return out;
+  });
+  expect(covered).toEqual([]);
+});

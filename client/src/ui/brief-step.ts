@@ -41,6 +41,7 @@ function injectStyles(): void {
       display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 14px;
       background: var(--g-crypt); border: 1px solid var(--g-line-iron); border-radius: var(--g-r-panel);
       color: var(--g-bone); font: 500 14px var(--g-font-body);
+      box-shadow: 0 -100vh 0 100vh var(--g-abyss);
     }
     .sdq-brief-step__count { color: var(--g-dust); font-variant-numeric: tabular-nums; }
     .sdq-brief-step__steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; flex: 1 1 auto; }
@@ -129,6 +130,13 @@ export function mountBriefStep(container: HTMLElement, options: BriefStepOptions
   root.append(bar, body);
   container.append(root);
 
+  const syncScrollPadding = (): void => {
+    root.style.scrollPaddingTop = `${parseFloat(getComputedStyle(root).paddingTop) + bar.offsetHeight + 8}px`;
+  };
+  const barObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(syncScrollPadding) : null;
+  barObserver?.observe(bar);
+  barObserver?.observe(root);
+
   skip.addEventListener('click', () => {
     warn.hidden = false;
     confirm.focus();
@@ -202,6 +210,7 @@ export function mountBriefStep(container: HTMLElement, options: BriefStepOptions
     sync,
     destroy: () => {
       window.removeEventListener(LOCALE_CHANGE_EVENT, onLocale);
+      barObserver?.disconnect();
       root.remove();
     },
   };
