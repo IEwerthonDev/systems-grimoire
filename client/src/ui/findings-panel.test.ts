@@ -37,4 +37,26 @@ describe('findings-panel', () => {
     panel.setVisible(true);
     expect(panel.root.hidden).toBe(false);
   });
+
+  it('AD-133: each finding is titled in words in the player\'s language, never by its code', async () => {
+    const { setLocale } = await import('../i18n/locale');
+    const host = document.createElement('div');
+    const panel = mountFindingsPanel(host);
+    panel.setVisible(true);
+    const findings: ArchitectureFinding[] = [
+      { code: 'BOTTLENECK', severity: 'blocker', nodeIds: ['app'], reasonPt: 'pt', reasonEn: 'en' },
+      { code: 'GAME_SESSION_MISROUTE', severity: 'major', nodeIds: ['gs'], reasonPt: 'pt', reasonEn: 'en' },
+    ];
+    setLocale('pt-BR');
+    panel.sync(findings);
+    const titles = () => [...host.querySelectorAll('.sdq-findings__code')].map((el) => el.textContent ?? '');
+    expect(titles().every((title) => title.length > 0 && !/^[A-Z_]+$/.test(title))).toBe(true);
+    expect(host.textContent).not.toMatch(/BOTTLENECK|GAME_SESSION_MISROUTE/);
+    const pt = titles();
+    setLocale('en');
+    panel.sync(findings);
+    expect(titles()).not.toEqual(pt);
+    expect(host.textContent).not.toMatch(/BOTTLENECK|GAME_SESSION_MISROUTE/);
+    setLocale('pt-BR');
+  });
 });

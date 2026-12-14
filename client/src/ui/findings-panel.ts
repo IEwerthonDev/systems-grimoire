@@ -1,4 +1,5 @@
 import type { ArchitectureFinding } from '@sdq/shared';
+import { findingText } from '@sdq/shared/judge/finding-texts';
 import { getLocale } from '../i18n/locale';
 import { t } from '../i18n/t';
 import { runeForFinding } from '../runes/links';
@@ -66,8 +67,8 @@ function injectStyles(): void {
     }
     .sdq-findings__code {
       display: inline-block;
-      font: 600 12px var(--g-font-mono);
-      color: var(--g-dust);
+      font: 700 14px var(--g-font-body);
+      color: var(--g-bone);
       margin-right: 8px;
     }
     .sdq-findings__item[data-severity="blocker"] .sdq-findings__code { color: var(--g-hot); }
@@ -139,7 +140,8 @@ export function mountFindingsPanel(container: HTMLElement, options: FindingsPane
         item.setAttribute('data-testid', `finding-${f.code}`);
         const code = document.createElement('span');
         code.className = 'sdq-findings__code';
-        code.textContent = f.code;
+        code.setAttribute('data-testid', `finding-title-${f.code}`);
+        code.textContent = findingText(f.code, locale === 'en' ? 'en' : 'pt-BR').title;
         const sev = document.createElement('span');
         sev.className = 'sdq-findings__sev';
         sev.textContent = t(`findings.severity.${f.severity}`);
