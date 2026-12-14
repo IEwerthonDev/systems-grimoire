@@ -109,8 +109,11 @@ test('entrevistador ao vivo sem IA: pergunta no momento certo, avalia a justific
   await page.getByTestId('problem-study-url-shortener').click();
   await expect.poll(() => page.evaluate(() => window.__GAME_STATE__.phase)).toBe('canvas');
   await setGraph(page, 'url-shortener/ok');
-  const tab = page.getByTestId('canvas-tab-interviewer');
-  await ((await tab.isVisible()) ? tab : page.getByTestId('canvas-rail-interviewer')).click();
+  /* a fileira do desktop segue com quatro abas (CANVAS-V2): o entrevistador entra pelo Mais ações */
+  await expect(page.getByTestId('canvas-rail-interviewer')).toBeHidden();
+  await page.getByTestId('canvas-more').click();
+  await page.getByTestId('live-interview-open').click();
+  await expect(page.getByTestId('canvas-tab-interviewer')).toHaveAttribute('aria-selected', 'true');
   await page.getByTestId('live-interview-start').click();
   await expect(page.getByTestId('live-interview-question')).toHaveAttribute('data-question-id', 'cost:*');
   await page.getByTestId('live-interview-answer').fill('Uns US$ 4 mil por mês, porque as réplicas do App Server e o banco pesam mais na conta.');
@@ -135,4 +138,14 @@ test('entrevistador ao vivo sem IA: pergunta no momento certo, avalia a justific
   await closeVictory(page);
   await expect(page.getByTestId('live-interview-result')).toHaveAttribute('data-score', String(state.communication));
   await expect(page.getByTestId('live-interview-result')).toContainText('não muda a nota nem o selo');
+});
+
+test('na Entrevista (modo de 45 min) o Entrevistador é uma aba fixa, no lugar do Mentor', async ({ page }) => {
+  await fresh(page);
+  await page.goto('/play');
+  await page.getByTestId('problem-interview-url-shortener').click();
+  await expect.poll(() => page.evaluate(() => window.__GAME_STATE__.mode)).toBe('interview');
+  await expect(page.getByTestId('canvas-tab-mentor')).toHaveCount(0);
+  await expect(page.getByTestId('canvas-tab-interviewer')).toBeAttached();
+  await expect(page.getByTestId('canvas-tab-interviewer')).not.toHaveAttribute('hidden', '');
 });

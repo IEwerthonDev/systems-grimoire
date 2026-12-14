@@ -2,6 +2,8 @@
 export const LIVE_UI_PT_BR: Record<string, string> = {
   'panel.interviewer': 'Entrevistador',
   'liveInterview.title': 'Entrevistador ao vivo',
+  'liveInterview.open': 'Entrevistador ao vivo',
+  'liveInterview.cmd': 'Abrir o entrevistador ao vivo',
   'liveInterview.intro':
     'Numa entrevista de system design, o que conta é a conversa, não o diagrama decorado. O entrevistador pergunta sobre o seu desenho na hora em que você mexe nele, e você justifica. A nota de comunicação fica ao lado da nota técnica, sem mexer nela.',
   'liveInterview.start': 'Começar a entrevista',
@@ -85,6 +87,8 @@ export const LIVE_UI_PT_BR: Record<string, string> = {
 export const LIVE_UI_EN: Record<string, string> = {
   'panel.interviewer': 'Interviewer',
   'liveInterview.title': 'Live interviewer',
+  'liveInterview.open': 'Live interviewer',
+  'liveInterview.cmd': 'Open the live interviewer',
   'liveInterview.intro':
     'In a system design interview, the conversation is what counts, not a memorized diagram. The interviewer asks about your design the moment you change it, and you justify it. The communication score sits next to the technical score without touching it.',
   'liveInterview.start': 'Start the interview',

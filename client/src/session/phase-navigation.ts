@@ -1614,6 +1614,20 @@ export function mountPhaseNavigation(
   if (interviewer) {
     panelTabs.push({ id: 'interviewer', labelKey: 'panel.interviewer', root: interviewer.root, open: () => canvasLayoutRef.current?.setBadge('interviewer', 0) });
   }
+  let interviewerRequested = false;
+  const openInterviewer = (): void => {
+    const layout = canvasLayoutRef.current;
+    if (!layout || !interviewer) return;
+    layout.closeMenu();
+    interviewerRequested = true;
+    syncPanelTabs();
+    if (canvasMode === 'diagram') applyMode('design');
+    if (isPhoneLayout()) layout.openSheet('interviewer');
+    else {
+      layout.setPanelOpen(true);
+      layout.selectTab('interviewer');
+    }
+  };
   let workloadRequested = false;
   if (workloadPanel) {
     const p = workloadPanel;
@@ -1646,6 +1660,8 @@ export function mountPhaseNavigation(
     const phone = isPhoneLayout();
     const disaster = canvasMode === 'disaster';
     if (workloadPanel) layout.setTabHidden('workload', !phone && !workloadRequested);
+    /* AD-176: no desktop a fileira segue Inspetor · Achados · Métricas · Mentor; o Entrevistador entra sob pedido (na Entrevista, no lugar do Mentor) */
+    if (interviewer) layout.setTabHidden('interviewer', !phone && !isInterview && !interviewerRequested);
     if (chaosLabPanel) layout.setTabHidden('chaos', !phone && !disaster);
     /* Ultimato: the row already carries Ultimato and Códex, so Inspetor only shows while a node is selected. */
     const idleInRogue = isRogue && (blueprint?.getSelectedNodeId?.() ?? null) === null;
@@ -1790,9 +1806,17 @@ export function mountPhaseNavigation(
   };
   const duelInvite = !isSandbox && !isRogue && options.duel?.challenger ? options.duel : null;
   const duelBtn = !isSandbox && !isRogue ? createDuelButton(duelOptions) : null;
+  const interviewerBtn = interviewer && !isInterview ? document.createElement('button') : null;
+  if (interviewerBtn) {
+    interviewerBtn.type = 'button';
+    interviewerBtn.setAttribute('data-testid', 'live-interview-open');
+    interviewerBtn.dataset.labelKey = 'liveInterview.open';
+    interviewerBtn.textContent = t('liveInterview.open');
+    interviewerBtn.addEventListener('click', openInterviewer);
+  }
   const duelSendBtn = duelInvite ? createDuelSendButton({ ...duelOptions, invite: duelInvite }) : null;
   const labelStudio = (): void => {
-    for (const b of [duelBtn, duelSendBtn]) if (b?.dataset.labelKey) b.textContent = t(b.dataset.labelKey);
+    for (const b of [duelBtn, duelSendBtn, interviewerBtn]) if (b?.dataset.labelKey) b.textContent = t(b.dataset.labelKey);
     if (importBtn) importBtn.textContent = t('infraImport.button');
     if (videoBtn && videoBtn.getAttribute('aria-busy') !== 'true') videoBtn.textContent = t('video.button');
   };
@@ -1830,6 +1854,9 @@ export function mountPhaseNavigation(
         : []),
       ...(duelSendBtn && duelInvite
         ? [{ id: 'duel-send', group: 'action' as const, label: t('duel.sendCmd'), keywords: 'duelo duel enviar send placar scoreboard', run: () => openDuelSend({ ...duelOptions, invite: duelInvite }) }]
+        : []),
+      ...(interviewer
+        ? [{ id: 'live-interview', group: 'action' as const, label: t('liveInterview.cmd'), keywords: 'entrevista interview entrevistador interviewer perguntas questions falar speak voz voice justificar', run: openInterviewer }]
         : []),
       ...(duelBtn ? [{ id: 'duel-challenge', group: 'action' as const, label: t('duel.cmd'), keywords: 'duelo duel desafiar challenge amigo friend link placar', run: () => openDuelChallenge(duelOptions) }] : []),
       ...(videoBtn ? [{ id: 'video-export', group: 'action' as const, label: t('video.cmd'), keywords: 'vídeo video shorts reels vertical exportar export 9:16', run: () => startVideoExport(videoBtn, videoOptions) }] : []),
@@ -1879,6 +1906,7 @@ export function mountPhaseNavigation(
       { element: versionsMenuBtn, phoneOnly: true },
       { element: glossaryMenuBtn },
       ...(isRogue ? [] : [{ element: shareBtn }]),
+      ...(interviewerBtn ? [{ element: interviewerBtn }] : []),
       ...(duelSendBtn ? [{ element: duelSendBtn }] : []),
       ...(duelBtn ? [{ element: duelBtn }] : []),
       ...(videoBtn ? [{ element: videoBtn }] : []),
