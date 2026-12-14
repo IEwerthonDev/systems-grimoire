@@ -285,4 +285,23 @@ test.describe('mobile canvas (MOBILE.md §6)', () => {
         });
     }
   });
+
+  test('o desenho carregado cabe no canvas com as alças: nada fica embaixo do dock nem do topo', async ({ page }) => {
+    await openMission(page);
+    await seed(page);
+    const canvas = page.getByTestId('blueprint-canvas');
+    /* a câmera enquadra de novo quando o canvas encolhe logo depois (o dock cresce com o desenho): espera assentar */
+    await expect
+      .poll(async () => {
+        const c = (await canvas.boundingBox())!;
+        const parts = await page.locator('.sdq-node, .sdq-node [data-handle]').evaluateAll((els) =>
+          els.filter((el) => (el as HTMLElement).offsetParent !== null).map((el) => {
+            const r = el.getBoundingClientRect();
+            return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+          }),
+        );
+        return parts.every((r) => r.top >= c.y - 1 && r.bottom <= c.y + c.height + 1 && r.left >= c.x - 1 && r.right <= c.x + c.width + 1);
+      })
+      .toBe(true);
+  });
 });

@@ -318,7 +318,10 @@ function isTrafficSource(type: ComponentType): boolean {
 }
 
 /** Labels that stick out of a card and must stay on screen after Enquadrar. */
-const OVERHANG = '.sdq-node__flag:not([hidden]), .sdq-fx-queue, .sdq-fx-flag, .sdq-fx-boon__badge, .sdq-fx-curse__name';
+/** Janela depois de um Enquadrar em que o canvas mudar de tamanho enquadra de novo (layout ainda assentando). */
+const REFIT_AFTER_RESIZE_MS = 1000;
+
+const OVERHANG = '[data-handle], .sdq-node__flag:not([hidden]), .sdq-fx-queue, .sdq-fx-flag, .sdq-fx-boon__badge, .sdq-fx-curse__name';
 
 function cardBox(card: HTMLElement): Box {
   return {
@@ -351,6 +354,8 @@ export function mountBlueprintCanvas(host: HTMLElement): BlueprintCanvas {
   injectBlueprintStyles();
 
   const root = host;
+  /* o jogador mexeu na câmera: um redimensionamento depois disso não refaz o enquadramento */
+  for (const type of ['pointerdown', 'wheel'] as const) root.addEventListener(type, () => (lastFitAt = 0), { capture: true, passive: true });
   /* navegador sem overflow: clip — mesmo efeito: o canvas não guarda rolagem nenhuma */
   root.addEventListener('scroll', () => {
     if (root.scrollLeft !== 0 || root.scrollTop !== 0) root.scrollTo(0, 0);
@@ -681,11 +686,15 @@ export function mountBlueprintCanvas(host: HTMLElement): BlueprintCanvas {
     return withOverhang(cardBox(card), card.getBoundingClientRect(), parts, scale);
   };
   /** Crossing the semantic zoom threshold resizes the cards, so the fit measures them once more. */
+  /** Quando foi o último Enquadrar; zera quando o jogador mexe na câmera (toque, clique ou roda). */
+  let lastFitAt = 0;
   const fitToView = (): void => {
+    lastFitAt = typeof performance === 'undefined' ? Date.now() : performance.now();
     root.dispatchEvent(new Event(CANVAS_BEFORE_FIT_EVENT));
     /* travado com notas: os marcadores dependem do zoom, então mede de novo até o zoom assentar */
     const markers = locked && notesLayer.getNotes().length > 0;
-    for (let pass = 0; pass < (markers ? 4 : 2); pass++) {
+    /* o que sai do cartão (alças, selos) é medido na tela com o zoom atual: repete até o zoom assentar */
+    for (let pass = 0; pass < 4; pass++) {
       const before = scale;
       const boxes = [...[...cards.values()].map((c) => fitBox(c.root)), ...notesLayer.boxes()];
       const rect = root.getBoundingClientRect();
@@ -702,7 +711,7 @@ export function mountBlueprintCanvas(host: HTMLElement): BlueprintCanvas {
       panX = next.panX;
       panY = next.panY;
       applyTransform();
-      if (markers && Math.abs(scale - before) > 0.005) continue;
+      if (Math.abs(scale - before) > 0.005) continue;
       if (root.classList.contains('sdq-blueprint--far') === wasFar) break;
     }
     if (markers) refitMarkers();
@@ -1818,6 +1827,14 @@ export function mountBlueprintCanvas(host: HTMLElement): BlueprintCanvas {
     const h = root.clientHeight;
     if (next === vertical) {
       if (w === lastSize.w && h === lastSize.h) return;
+      /* o canvas encolheu logo depois de enquadrar (no celular o dock cresce quando o desenho chega): enquadra de
+         novo, senão a última fileira e as alças dela ficavam embaixo do dock */
+      const now = typeof performance === 'undefined' ? Date.now() : performance.now();
+      if (lastFitAt > 0 && now - lastFitAt < REFIT_AFTER_RESIZE_MS && w > 0 && h > 0) {
+        lastSize = { w, h };
+        fitToView();
+        return;
+      }
       if (w > 0 && h > 0 && lastSize.w > 0 && lastSize.h > 0) {
         panX += (w - lastSize.w) / 2;
         panY += (h - lastSize.h) / 2;
