@@ -1,4 +1,7 @@
 import type { Locale } from '../schema/problem';
+import { CLIENT_TIMEOUT_MS } from './component-profiles';
+
+const TIMEOUT_S = CLIENT_TIMEOUT_MS / 1000;
 
 /**
  * Why a piece is under pressure, as code + parameters (in the mold of AD-133): the engine never writes
@@ -41,7 +44,7 @@ type Render = (r: EngineReason) => string;
 
 const PT: Record<EngineReasonCode, Render> = {
   'queue-lag': () => 'Consumidores não acompanham a fila — o lag cresce a cada segundo',
-  'waiting-room': () => 'Sala de espera: entra só o limite por segundo, o resto espera na fila sem erro',
+  'waiting-room': () => `Sala de espera: entra só o limite por segundo e o resto espera na fila. Fila infinita não existe: quem esperaria mais de ${TIMEOUT_S}\u00a0s desiste e vira falha. Segura pico curto, não excesso sustentado`,
   'db-cache-miss': () => 'Muitas leituras chegam ao DB: o cache guarda poucas chaves (memória) ou elas vencem cedo (TTL)',
   'sql-write-primary': () => 'Escritas saturam o primário SQL — réplicas de leitura não ajudam; particione ou enfileire',
   'sql-shards': () => 'Shards/skew limitam capacidade do SQL',
@@ -65,7 +68,7 @@ const PT: Record<EngineReasonCode, Render> = {
 
 const EN: Record<EngineReasonCode, Render> = {
   'queue-lag': () => 'Consumers cannot keep up with the queue — the lag grows every second',
-  'waiting-room': () => 'Waiting room: only the limit gets in each second, the rest waits in line without errors',
+  'waiting-room': () => `Waiting room: only the limit gets in each second and the rest waits in line. No line is endless: whoever would wait more than ${TIMEOUT_S}\u00a0s gives up and it counts as a failure. It absorbs a short spike, not a sustained excess`,
   'db-cache-miss': () => 'Too many reads reach the DB: the cache holds few keys (memory) or they expire early (TTL)',
   'sql-write-primary': () => 'Writes saturate the SQL primary — read replicas do not help; partition or queue them',
   'sql-shards': () => 'Shards/skew limit the SQL capacity',

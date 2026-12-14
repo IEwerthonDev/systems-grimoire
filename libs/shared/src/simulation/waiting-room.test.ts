@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ArchitectureGraph, ComponentNode, RateLimiterConfig } from '../schema/architecture-graph';
 import type { ComponentType } from '../schema/component-types';
+import { CLIENT_TIMEOUT_MS } from './component-profiles';
+import { engineReasonText } from './engine-reasons';
 import { evaluateSimulation } from './evaluate-simulation';
 
 function node(id: string, type: ComponentType, replicas = 1, config?: RateLimiterConfig): ComponentNode {
@@ -78,6 +80,20 @@ describe('AD-161: esperar na sala de espera é latência para quem passa por ela
     expect(ev.p99LatencyMs).toBeGreaterThanOrEqual(lagMs);
     expect(ev.avgLatencyMs).toBeGreaterThan(lagMs * 0.4);
     expect(ev.avgLatencyMs).toBeLessThan(lagMs * 0.6);
+  });
+
+  it('o motivo ensina o que o motor faz: fila infinita não existe, quem esperaria mais que o timeout vira falha', () => {
+    const ev = evaluateSimulation(loginBehindLimiter('wait', 5000));
+    const seconds = `${CLIENT_TIMEOUT_MS / 1000}\u00a0s`;
+    const pt = engineReasonText(ev.reasonCodes.rl!, 'pt-BR');
+    const en = engineReasonText(ev.reasonCodes.rl!, 'en');
+    expect(ev.reasonCodes.rl!.code).toBe('waiting-room');
+    expect(pt).toContain(seconds);
+    expect(pt).toContain('falha');
+    expect(pt).not.toContain('sem erro');
+    expect(en).toContain(seconds);
+    expect(en).toContain('failure');
+    expect(en).not.toContain('without error');
   });
 
   it('ruleset v3 do Ultimato não muda', () => {

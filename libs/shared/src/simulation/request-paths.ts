@@ -19,6 +19,7 @@ import {
   type LatencyDistribution,
 } from './latency-distribution';
 import { serversOf } from './node-capacity';
+import { CLIENT_TIMEOUT_MS } from './component-profiles';
 import { meanWaitMs, nodeTimeDistribution, redundantAvailability } from './queueing';
 import {
   asideCache,
@@ -43,8 +44,6 @@ import {
 } from './traffic-flow';
 
 export type OpKind = 'read' | 'write';
-
-const CLIENT_TIMEOUT_MS = 30_000;
 
 export interface PathInputs {
   ctx: FlowContext;
