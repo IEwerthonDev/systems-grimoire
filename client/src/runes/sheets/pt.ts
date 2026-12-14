@@ -43,7 +43,7 @@ export const SHEETS_PT: RuneSheets = {
     mistake: 'Esquecer que o app reconecta em massa. Depois de uma queda de 30 s, 200 mil celulares batem no gateway juntos e derrubam de novo o que acabou de voltar.',
     example: 'Um app de entregas: o cliente acompanha o pedido por WebSocket, o entregador manda a posição a cada poucos segundos e o aviso de "chegou" vai por push.',
     game: [
-      'No motor, o app e o navegador são iguais: origem da carga, sem capacidade nem custo, dividindo o RPS entre as setas que saem dele.',
+      'No motor, o app e o navegador são origem da carga, sem capacidade nem custo, dividindo o RPS entre as setas que saem dele. A diferença é a rede: o celular paga o trecho de rádio até a antena, {mobileRadio} a mais em cada requisição ({mobileRtt} em vez de {rtt} do navegador no cabo). Isso aparece do p50 ao p99, e CDN perto do usuário encurta a ida pela internet, mas não o rádio. No Ultimato o celular tem o RTT do navegador.',
       'Em missões com fluxos nomeados (por exemplo, "mensagens" entrando pelo WebSocket Gateway), cada fluxo segue só pelas setas que levam ao tipo de entrada dele.',
       'A tempestade de reconexões do Ultimato bate no WebSocket Gateway que recebe os celulares: quem segura é o backoff com jitter configurado no gateway.',
     ],

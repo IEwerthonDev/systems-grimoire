@@ -1,6 +1,7 @@
 import type { ArchitectureGraph } from '../../schema/architecture-graph';
 import type { ProblemDefinition } from '../../schema/problem';
 import type { Mission, MissionWorkload, Predicate } from '../types';
+import { MOBILE_RADIO_RTT_MS } from '../../simulation/component-profiles';
 import { budgetLoad, cache, design, e, hints, kafka, n, nosql, t, worker } from './kit';
 
 const CLIENT = ['client_web', 'client_mobile'] as const;
@@ -9,7 +10,11 @@ const QUEUE = ['message_queue', 'kafka'] as const;
 
 /** The giant account of the sheet: 10 million timelines, delivered within the 5 s window of `celebrity_post` (2 million writes/s). */
 export const M2_CELEBRITY_MESSAGES = 10_000_000;
-export const M2_TARGETS = { p99Read: 150, capUsd: 116_000, lagSec: 5 } as const;
+/**
+ * fastReadP99: the "Lightning reads" star asked for 80 ms when the Mobile App paid the desktop RTT. AD-157 adds the radio
+ * leg (+40 ms) to every request from the phone, so the star keeps asking for the same server-side speed: 80 + 40.
+ */
+export const M2_TARGETS = { p99Read: 150, fastReadP99: 80 + MOBILE_RADIO_RTT_MS, capUsd: 116_000, lagSec: 5 } as const;
 
 const WORKLOAD: MissionWorkload = {
   totalRps: 306_000,
@@ -289,7 +294,7 @@ export const M2_MISSION: Mission = {
       check: {
         kind: 'all',
         of: [
-          { kind: 'metric', metric: 'p99Read', cmp: 'lte', value: 80 },
+          { kind: 'metric', metric: 'p99Read', cmp: 'lte', value: M2_TARGETS.fastReadP99 },
           { kind: 'config', type: 'cache_redis', field: 'hitRate', cmp: 'gte', value: 95 },
         ],
       },

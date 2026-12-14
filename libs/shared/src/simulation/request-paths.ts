@@ -3,6 +3,7 @@ import {
   CDN_EDGE_RTT_MS,
   DEFAULT_CLIENT_RTT_MS,
   INTRA_DC_HOP_MS,
+  MOBILE_RADIO_RTT_MS,
   NOSQL_REPLICATION_FACTOR,
   profileOf,
   REDUNDANCY_CEILING,
@@ -71,6 +72,8 @@ export interface PathInputs {
   legacyServerless?: boolean;
   /** JWT is checked locally (AD-155): only login and refresh pay the Auth Service. Off in ruleset v3. */
   authChecks?: boolean;
+  /** A Mobile App pays the radio leg on top of the client RTT (AD-157). Off in ruleset v3. */
+  mobileRadio?: boolean;
 }
 
 /** Window over which a growing backlog is measured (the lag shown on the queue after one minute). */
@@ -188,7 +191,8 @@ function transferMs(sim: SimulationSettings): number {
 function hopMs(inputs: PathInputs, from: ComponentNode, to: ComponentNode): number {
   const rtt = (inputs.sim.networkLatencyMs ?? DEFAULT_CLIENT_RTT_MS) + inputs.extraRttMs;
   if (roleOf(from) === 'source') {
-    return (to.type === 'cdn' ? Math.min(rtt, CDN_EDGE_RTT_MS) : rtt) + transferMs(inputs.sim);
+    const radio = from.type === 'client_mobile' && inputs.mobileRadio ? MOBILE_RADIO_RTT_MS : 0;
+    return (to.type === 'cdn' ? Math.min(rtt, CDN_EDGE_RTT_MS) : rtt) + radio + transferMs(inputs.sim);
   }
   if (from.type === 'cdn') return rtt;
   // AD-152: the DNS only hands out the address; the client then talks to the next piece over the RTT it already paid

@@ -43,7 +43,7 @@ export const SHEETS_EN: RuneSheets = {
     mistake: "Forgetting that apps reconnect in bulk. After a 30 s outage, 200,000 phones hit the gateway together and knock down what just came back.",
     example: "A delivery app: the customer follows the order over a WebSocket, the courier sends their position every few seconds and the \"arrived\" alert goes by push.",
     game: [
-      "In the engine the app and the browser are the same: where load starts, no capacity or cost, splitting the RPS across their outgoing arrows.",
+      "In the engine the app and the browser are where load starts, with no capacity or cost, splitting the RPS across their outgoing arrows. The difference is the network: the phone pays the radio leg to the tower, {mobileRadio} more on every request ({mobileRtt} instead of the browser's {rtt} on cable). It shows from p50 to p99, and a CDN near the user shortens the trip over the internet but not the radio. In the Ultimato the phone has the browser's RTT.",
       "In missions with named flows (say, \"messages\" entering through the WebSocket Gateway), each flow only follows arrows that lead to its entry type.",
       "The Ultimato's Reconnect storm hits the WebSocket Gateway that takes the phones: the counter is backoff with jitter switched on in the gateway.",
     ],

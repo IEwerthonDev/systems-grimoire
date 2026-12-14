@@ -187,6 +187,11 @@ export function computeMonthlyCostUsd(vcpu: number): number {
 export const NOSQL_REPLICATION_FACTOR = 3;
 export const INTRA_DC_HOP_MS = 0.5;
 export const DEFAULT_CLIENT_RTT_MS = 30;
+/**
+ * Extra round trip of a phone on a mobile network (AD-157): the radio leg to the tower and the operator's core add
+ * about 40 ms on 4G over a desktop on cable or fibre (30 ms → 70 ms). A CDN edge near the user does not shorten it.
+ */
+export const MOBILE_RADIO_RTT_MS = 40;
 export const CDN_EDGE_RTT_MS = 12;
 export const SECONDS_PER_MONTH = 2_592_000;
 

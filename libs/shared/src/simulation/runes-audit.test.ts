@@ -631,3 +631,33 @@ describe('Cache: escrita numa chave guardada invalida (ou atualiza) a entrada', 
     expect(hitOf(shop(50, 100, { engineRules: 'v3' }))).toBe(hitOf(shop(50, 0, { engineRules: 'v3' })));
   });
 });
+
+describe('Mobile App: rede móvel tem RTT maior que desktop ou cabo', () => {
+  function from(client: 'client_web' | 'client_mobile', engineRules?: 'v3'): ArchitectureGraph {
+    return {
+      nodes: [node('c', client), node('lb', 'load_balancer', 1, lbHc()), node('app', 'app_server', 4), node('db', 'nosql_db', 1, nosql(4))],
+      edges: [edge('c', 'lb'), edge('lb', 'app'), edge('app', 'db')],
+      simulation: { ...sim(1000, 80), ...(engineRules ? { engineRules } : {}) },
+    };
+  }
+  it('a mesma requisição saindo do celular demora o trecho de rádio a mais, do p50 ao p99', async () => {
+    const { MOBILE_RADIO_RTT_MS } = await import('./component-profiles');
+    expect(MOBILE_RADIO_RTT_MS).toBeGreaterThanOrEqual(30);
+    const web = evaluateSimulation(from('client_web'));
+    const mobile = evaluateSimulation(from('client_mobile'));
+    expect(mobile.readLatency.p50).toBeCloseTo(web.readLatency.p50 + MOBILE_RADIO_RTT_MS, 0);
+    expect(mobile.readLatency.p99).toBeCloseTo(web.readLatency.p99 + MOBILE_RADIO_RTT_MS, 0);
+    expect(mobile.writeLatency.p99).toBeCloseTo(web.writeLatency.p99 + MOBILE_RADIO_RTT_MS, 0);
+  });
+  it('CDN perto do usuário encurta a ida pela internet, mas não o trecho de rádio', async () => {
+    const { MOBILE_RADIO_RTT_MS } = await import('./component-profiles');
+    const withCdn = (client: 'client_web' | 'client_mobile'): ArchitectureGraph => {
+      const g = from(client);
+      return { ...g, nodes: [...g.nodes, node('cdn', 'cdn', 1, { kind: 'cdn', hitRate: 0, ttlSeconds: 86_400, edgeRegions: 10 } as unknown as ComponentConfig)], edges: [edge('c', 'cdn'), edge('cdn', 'lb'), edge('lb', 'app'), edge('app', 'db')] };
+    };
+    expect(evaluateSimulation(withCdn('client_mobile')).readLatency.p50).toBeCloseTo(evaluateSimulation(withCdn('client_web')).readLatency.p50 + MOBILE_RADIO_RTT_MS, 0);
+  });
+  it('o Ultimato (ruleset v3) mantém o RTT antigo para o celular', () => {
+    expect(evaluateSimulation(from('client_mobile', 'v3')).readLatency).toEqual(evaluateSimulation(from('client_web', 'v3')).readLatency);
+  });
+});

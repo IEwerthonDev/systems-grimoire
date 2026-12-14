@@ -9,6 +9,7 @@ import {
   AUTH_LOGIN_SHARE,
   AUTH_SECONDS_BETWEEN_REQUESTS,
   DNS_LOOKUP_SHARE,
+  MOBILE_RADIO_RTT_MS,
   jwtAuthShare,
   SERVERLESS_CONCURRENCY_LIMIT,
   INTRA_DC_HOP_MS,
@@ -84,6 +85,8 @@ export function engineFacts(locale: RuneLocale): Record<string, string> {
   return {
     hop: ms(INTRA_DC_HOP_MS),
     rtt: ms(DEFAULT_CLIENT_RTT_MS),
+    mobileRadio: ms(MOBILE_RADIO_RTT_MS),
+    mobileRtt: ms(DEFAULT_CLIENT_RTT_MS + MOBILE_RADIO_RTT_MS),
     edgeRtt: ms(CDN_EDGE_RTT_MS),
     vcpuUsd: usd(locale, COMPUTE_USD_PER_VCPU_MONTH),
     defaultVcpu: n(DEFAULT_VCPU),
