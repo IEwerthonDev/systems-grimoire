@@ -4,11 +4,11 @@
 - Jogo: 5 missões da trilha (F1 → D1, chefe na D1), Laboratório, Entrevista e Ultimato (atrás de `VITE_ULTIMATUM_ENABLED`); link curto com notas e prévia.
 - Gate: `npm run gate` (eslint + typecheck + test); CI roda o mesmo, o bundle de produção e o orçamento de JS da landing.
 - Funções da Vercel: 8 de 12 (auth, cron, judge, mentor, progress, rogue, sessions, share).
-- `main` com a AD-164 (14/12/2026): prévia sem "p95 0 ms" quando nada é atendido, chips da tela de requisitos fora do cabeçalho no toque, ≤ ≥ ≈ nas fontes do jogo, mentor com motivos na língua do jogo, "Configurações" uma vez no menu, revisão do EN.
+- `main` com a AD-165 (14/12/2026): runa Game Server só no Laboratório (servidor com estado: tick, partida presa a uma réplica, LB Por sessão, queda leva as partidas), motivo da sala de espera ensina que espera acima de 30 s vira falha, textos sem marca real (lista única em `libs/shared/src/i18n/real-brands.ts`).
 - Orçamento da landing: entrada 14,4 KB de 35 KB gzip desde a AD-160 (o motor do palco é import dinâmico).
-- Última decisão: AD-164. Próxima: AD-165.
+- Última decisão: AD-165. Próxima: AD-166.
 
-Resumo das ADs 146 a 164 (texto completo e testes no [ADS.md](ADS.md)):
+Resumo das ADs 146 a 165 (texto completo e testes no [ADS.md](ADS.md)):
 - AD-146 — Rate Limiter global com `overflow: 'wait'` é sala de espera: aceita tudo, deixa passar o limite, o resto espera em fila (sem 429).
 - AD-147 — Fila entrega no ritmo de quem consome; excesso vira lag (`QUEUE_LAG`), consumidor fica `warn` no limite.
 - AD-148 — Botão da paleta no topo (landing, Quadro, corrida do Ultimato, Termos/Privacidade/Status/404/Runas); a landing segue a paleta.
@@ -28,6 +28,7 @@ Resumo das ADs 146 a 164 (texto completo e testes no [ADS.md](ADS.md)):
 - AD-162 — Chip de requisito renomeado (`MissionContract.renamed`): sessão, rascunho e juiz trocam o texto antigo pelo atual (F1: meta de antes da AD-159 vira a de 120 ms com Mobile App).
 - AD-163 — Prévia do link com sala de espera mostra "Deixa passar L req/s", da mesma `waitingRoomPass` do aviso do topo.
 - AD-164 — Link que não atende nada a tempo (vazão 0 com carga) mostra "Atende a tempo 0 req/s" em vez de "p95 0 ms"; a página só-leitura mostra "—".
+- AD-165 — Runa Game Server (só no Laboratório): partidas inteiras por réplica (0,25 ms de CPU por jogador por tick), LB sem afinidade erra 1 − 1/N, queda leva 1/N, escalar não move partida; números na seção `### AD-165` do ADS.md.
 
 Decisões ativas (restrições): [ADS.md](ADS.md).
 Histórico completo até a AD-127 (texto original de cada AD, handoffs, roadmap): [history/STATE-ate-AD-127.md](history/STATE-ate-AD-127.md).
