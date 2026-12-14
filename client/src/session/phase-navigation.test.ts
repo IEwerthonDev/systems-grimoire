@@ -932,7 +932,8 @@ describe('phase navigation', () => {
       });
       const list = container.querySelector('[data-testid="findings-list"]');
       expect(list).toBeTruthy();
-      expect(list!.textContent).toMatch(/SPOF|BOTTLENECK|SINGLE_PRIMARY|MISSING/i);
+      expect(list!.querySelector('[data-testid^="finding-SPOF"], [data-testid^="finding-BOTTLENECK"]')).toBeTruthy();
+      expect(list!.textContent).not.toMatch(/SPOF|BOTTLENECK/);
     });
 
     it('mounts Carga/Mentor/Chaos/Metrics chrome in Practice study canvas', () => {
