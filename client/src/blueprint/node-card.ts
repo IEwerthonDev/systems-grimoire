@@ -1,5 +1,6 @@
 import {
   defaultConfigForType,
+  GAME_MATCH_MINUTES,
   getComponentMeta,
   healthTone,
   nodeHealth,
@@ -14,6 +15,8 @@ import { runeIcon, uiIcon } from '../theme/runes';
 import { cardTags, formatCount, nodeTypeLine } from './node-summary';
 import { MQ } from '../ui/breakpoints';
 import { nextLabelFit, splitLabel, textOverflows, type LabelFit } from './label-parts';
+import { isReducedMotion } from '../vfx/motion';
+import { GAME_MINUTE_MS, SCALE_OUT_HOLD_MS, SCALE_OUT_STATIC_MS, scaleOutBalanceMinute, scaleOutFrame } from './game-scale-out';
 
 export interface NodeCardCallbacks {
   onSelect(id: string): void;
@@ -327,6 +330,24 @@ function injectNodeCardStyles(): void {
       padding: 8px; border-radius: var(--g-r-panel); border: 1px solid var(--g-line-rune);
       background: var(--g-crypt); color: var(--g-bone); font-size: 13px; line-height: 1.35; box-shadow: var(--g-float);
     }
+    /* AD-167: desequilíbrio do Game Server depois de escalar, acima do cartão (não muda a caixa nem as setas) */
+    .sdq-node__scale {
+      position: absolute; left: -4px; right: -4px; bottom: calc(100% + 22px); z-index: 5; display: grid; gap: 6px;
+      padding: 8px 10px; border-radius: var(--g-r-panel); border: 1px solid var(--g-line-rune);
+      background: var(--g-crypt); color: var(--g-bone); box-shadow: var(--g-float); pointer-events: none;
+    }
+    .sdq-node__scale[hidden] { display: none; }
+    .sdq-node__scale-row { display: grid; grid-template-columns: 78px minmax(0, 1fr) 46px; gap: 8px; align-items: center; font: 600 13px/1.2 var(--g-font-body); }
+    .sdq-node__scale-row b { font: 600 13px var(--g-font-mono); font-variant-numeric: tabular-nums; text-align: right; }
+    .sdq-node__scale-bar { height: 8px; border-radius: 1px; background: var(--g-stone); overflow: hidden; }
+    .sdq-node__scale-bar i { display: block; height: 100%; width: 0; background: var(--g-ok); }
+    .sdq-node__scale-row[data-tone="warn"] .sdq-node__scale-bar i { background: var(--g-warn); }
+    .sdq-node__scale-row[data-tone="hot"] .sdq-node__scale-bar i { background: var(--g-hot); }
+    .sdq-node__scale-row[data-tone="hot"] b { color: var(--g-hot); }
+    html:not([data-reduce-motion]) .sdq-node__scale-bar i { transition: width ${GAME_MINUTE_MS}ms linear; }
+    @media (prefers-reduced-motion: reduce) { .sdq-node__scale-bar i { transition: none !important; } }
+    .sdq-node__scale-clock { font: 600 12px var(--g-font-mono); color: var(--g-dust); }
+    .sdq-node__scale-text { margin: 0; font: 500 13px/1.3 var(--g-font-body); color: var(--g-ash); }
     .sdq-node__handle {
       position: absolute; width: 10px; height: 10px;
       background: var(--g-crypt); border: 1px solid var(--g-arcane); top: 50%;
@@ -624,7 +645,34 @@ export function createNodeCard(node: ComponentNode, callbacks: NodeCardCallbacks
   tipBubble.setAttribute('role', 'status');
   tipBubble.hidden = true;
 
-  root.append(handleIn, handleOut, chaosBadge, loadLabel, hp, head, tagsEl, metrics, line, load, loadReason, tipBubble, fullName, footer);
+  const scaleBox = document.createElement('div');
+  scaleBox.className = 'sdq-node__scale';
+  scaleBox.dataset.testid = `game-scale-${node.id}`;
+  scaleBox.hidden = true;
+  const scaleRow = (kind: 'old' | 'new') => {
+    const row = document.createElement('div');
+    row.className = 'sdq-node__scale-row';
+    row.dataset.testid = `game-scale-${kind}-${node.id}`;
+    const label = document.createElement('span');
+    const bar = document.createElement('span');
+    bar.className = 'sdq-node__scale-bar';
+    const fill = document.createElement('i');
+    bar.append(fill);
+    const value = document.createElement('b');
+    row.append(label, bar, value);
+    return { row, label, fill, value };
+  };
+  const scaleOld = scaleRow('old');
+  const scaleNew = scaleRow('new');
+  const scaleClock = document.createElement('span');
+  scaleClock.className = 'sdq-node__scale-clock';
+  scaleClock.setAttribute('aria-hidden', 'true');
+  const scaleText = document.createElement('p');
+  scaleText.className = 'sdq-node__scale-text';
+  scaleText.setAttribute('aria-live', 'polite');
+  scaleBox.append(scaleOld.row, scaleNew.row, scaleClock, scaleText);
+
+  root.append(handleIn, handleOut, chaosBadge, loadLabel, hp, head, tagsEl, metrics, line, load, loadReason, tipBubble, scaleBox, fullName, footer);
 
   let latestNode = node;
   let labelShown = '';
@@ -664,6 +712,66 @@ export function createNodeCard(node: ComponentNode, callbacks: NodeCardCallbacks
     },
   };
   let lastPressure: Parameters<NodeCardHandle['setPressure']> = [null];
+  let lastReps = node.replicas ?? 1;
+  let scaleOut: { from: number; to: number; startedAt: number; reduced: boolean; balancedAt: number | null } | null = null;
+  let scaleTimer: number | undefined;
+
+  const stopScaleOut = (): void => {
+    window.clearInterval(scaleTimer);
+    window.clearTimeout(scaleTimer);
+    scaleTimer = undefined;
+    scaleOut = null;
+    scaleBox.hidden = true;
+  };
+  const paintScaleRow = (r: ReturnType<typeof scaleRow>, labelKey: 'node.scale.old' | 'node.scale.new', count: number, use: number): void => {
+    r.label.textContent = tReplace(labelKey, { n: count });
+    r.fill.style.width = `${Math.max(0, Math.min(100, use * 100))}%`;
+    r.value.textContent = pct(use);
+    r.row.dataset.use = String(Math.round(use * 100));
+    r.row.dataset.tone = use > 1 ? 'hot' : use >= 0.85 ? 'warn' : '';
+  };
+  /** Pinta o quadro do minuto atual; devolve false quando é hora de sumir. */
+  const renderScaleOut = (): boolean => {
+    if (!scaleOut) return false;
+    const now = Date.now();
+    const util = lastPressure[3]?.utilization ?? null;
+    const minute = scaleOut.reduced ? 0 : Math.min(GAME_MATCH_MINUTES, Math.floor((now - scaleOut.startedAt) / GAME_MINUTE_MS));
+    const frame = scaleOutFrame({ utilization: util ?? 0, from: scaleOut.from, to: scaleOut.to, minute });
+    if (frame.balanced && !scaleOut.reduced && scaleOut.balancedAt === null) scaleOut.balancedAt = now;
+    if (scaleOut.balancedAt !== null && now - scaleOut.balancedAt >= SCALE_OUT_HOLD_MS) return false;
+    scaleBox.hidden = util === null || util <= 0;
+    const balanceAt = Math.ceil(scaleOutBalanceMinute(scaleOut.from, scaleOut.to));
+    scaleBox.dataset.from = String(scaleOut.from);
+    scaleBox.dataset.to = String(scaleOut.to);
+    scaleBox.dataset.minute = String(frame.minute);
+    scaleBox.dataset.balanceMinute = String(balanceAt);
+    scaleBox.dataset.phase = scaleOut.reduced ? 'static' : frame.balanced ? 'balanced' : 'moving';
+    paintScaleRow(scaleOld, 'node.scale.old', scaleOut.from, frame.oldReplica);
+    paintScaleRow(scaleNew, 'node.scale.new', scaleOut.to - scaleOut.from, frame.newReplica);
+    scaleClock.textContent = tReplace('node.scale.clock', { m: frame.minute, total: GAME_MATCH_MINUTES });
+    scaleClock.hidden = scaleOut.reduced;
+    const text = scaleOut.reduced
+      ? tReplace('node.scale.static', { m: balanceAt, total: GAME_MATCH_MINUTES })
+      : frame.balanced
+        ? tReplace('node.scale.balanced', { m: balanceAt })
+        : t('node.scale.moving');
+    if (scaleText.textContent !== text) scaleText.textContent = text;
+    return true;
+  };
+  /** AD-167: escalar não move partida; as antigas seguem cheias e as novas vazias até chegarem partidas novas. */
+  const startScaleOut = (from: number, to: number): void => {
+    stopScaleOut();
+    const reduced = isReducedMotion();
+    scaleOut = { from, to, startedAt: Date.now(), reduced, balancedAt: null };
+    renderScaleOut();
+    if (reduced) {
+      scaleTimer = window.setTimeout(stopScaleOut, SCALE_OUT_STATIC_MS);
+      return;
+    }
+    scaleTimer = window.setInterval(() => {
+      if (!renderScaleOut()) stopScaleOut();
+    }, GAME_MINUTE_MS);
+  };
 
   const applyChromeLabels = (): void => {
     minus.setAttribute('aria-label', t('canvas.aria.decReplicas'));
@@ -707,6 +815,9 @@ export function createNodeCard(node: ComponentNode, callbacks: NodeCardCallbacks
     latestNode = n;
     applyChromeLabels();
     const reps = n.replicas ?? 1;
+    if (n.type === 'game_server' && reps > lastReps) startScaleOut(lastReps, reps);
+    else if (scaleOut && (reps < lastReps || n.type !== 'game_server')) stopScaleOut();
+    lastReps = reps;
     root.style.left = `${n.position.x}px`;
     root.style.top = `${n.position.y}px`;
     const { main, sub } = splitLabel(n.label);
@@ -756,6 +867,7 @@ export function createNodeCard(node: ComponentNode, callbacks: NodeCardCallbacks
   };
   const setPressure: NodeCardHandle['setPressure'] = (level, latencyMs = null, reason = null, stats = null) => {
     lastPressure = [level, latencyMs, reason, stats];
+    if (scaleOut) renderScaleOut();
     root.classList.remove('sdq-node--pressure-warn', 'sdq-node--pressure-hot');
     loadLabel.classList.remove('sdq-node__flag--hot', 'sdq-node__flag--warn', 'sdq-node__flag--backlog', 'sdq-node__load-label--hot', 'sdq-node__load-label--warn');
     msBar.classList.remove('sdq-node__ms-bar--ok', 'sdq-node__ms-bar--warn', 'sdq-node__ms-bar--hot');
@@ -921,6 +1033,7 @@ export function createNodeCard(node: ComponentNode, callbacks: NodeCardCallbacks
     setPressure,
     sync,
     destroy() {
+      stopScaleOut();
       if (typeof window !== 'undefined') {
         window.removeEventListener(LOCALE_CHANGE_EVENT, onLocaleChange);
       }

@@ -83,6 +83,7 @@ export {
   computeRpsPerReplica,
   DEFAULT_VCPU,
   GAME_CPU_MS_PER_PLAYER_TICK,
+  GAME_MATCH_MINUTES,
   GAME_TICK_RATES,
   MAX_PLAYERS_PER_MATCH,
   MIN_PLAYERS_PER_MATCH,
@@ -93,6 +94,7 @@ export {
   TRAFFIC_TIER_RPS,
   VCPU_SIZES,
 } from './simulation/component-profiles';
+export { scaleOutLoad, type ScaleOutInput, type ScaleOutLoad } from './simulation/game-server';
 export {
   formatMillions,
   MAX_CONFIG_RATE,

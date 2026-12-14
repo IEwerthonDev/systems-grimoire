@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentNode } from '@sdq/shared';
 import { cardLine, cardLineParts, createNodeCard, fitNodeLabels, type NodeCardHandle } from './node-card';
+import { GAME_MINUTE_MS, SCALE_OUT_HOLD_MS, SCALE_OUT_STATIC_MS } from './game-scale-out';
+import { setReduceMotion } from '../vfx/motion';
 
 describe('linha compacta do cartão no toque', () => {
   it('vazão e latência em pedaços separados, latência sem rótulo para caber no cartão', () => {
@@ -111,5 +113,69 @@ describe('degraus do nome (AD-128)', () => {
     const a = fake('never', false);
     fitNodeLabels([a.card]);
     expect(a.state).toEqual({ fit: 'clip', cut: true, ellipsis: false });
+  });
+});
+
+describe('Game Server depois de escalar (AD-167)', () => {
+  const cb = { onSelect: () => undefined, onDragStart: () => undefined, onOutHandleDown: () => undefined, onReplicasChange: () => undefined };
+  const gs: ComponentNode = { id: 'gs', type: 'game_server', label: 'Game Server', replicas: 2, position: { x: 0, y: 0 }, config: { kind: 'game_server', tickRate: 30, playersPerMatch: 10, vcpu: 4 } };
+  const stats = (utilization: number) => ({ inRps: 1000, outRps: 1000, success: 1, utilization, source: false, refused: 0, failing: 0 });
+  const box = (card: NodeCardHandle) => card.root.querySelector<HTMLElement>('[data-testid="game-scale-gs"]')!;
+  const use = (card: NodeCardHandle, kind: 'old' | 'new') => Number(card.root.querySelector<HTMLElement>(`[data-testid="game-scale-${kind}-gs"]`)!.dataset.use);
+
+  afterEach(() => {
+    vi.useRealTimers();
+    setReduceMotion(false);
+    localStorage.clear();
+  });
+
+  it('2 → 4 réplicas a 75 %: antigas a 150 % e novas vazias no minuto 0, equilibra em 75 % no minuto 10 e some', () => {
+    vi.useFakeTimers();
+    setReduceMotion(false);
+    const card = createNodeCard(gs, cb);
+    expect(box(card).hidden).toBe(true);
+    card.sync({ ...gs, replicas: 4 });
+    card.setPressure('ok', 20, null, stats(0.75));
+    expect(box(card).hidden).toBe(false);
+    expect(box(card).dataset).toMatchObject({ phase: 'moving', minute: '0', from: '2', to: '4', balanceMinute: '10' });
+    expect([use(card, 'old'), use(card, 'new')]).toEqual([150, 0]);
+    vi.advanceTimersByTime(5 * GAME_MINUTE_MS);
+    expect(box(card).dataset.minute).toBe('5');
+    expect([use(card, 'old'), use(card, 'new')]).toEqual([113, 38]);
+    vi.advanceTimersByTime(5 * GAME_MINUTE_MS);
+    expect(box(card).dataset).toMatchObject({ phase: 'balanced', minute: '10' });
+    expect([use(card, 'old'), use(card, 'new')]).toEqual([75, 75]);
+    vi.advanceTimersByTime(SCALE_OUT_HOLD_MS + GAME_MINUTE_MS);
+    expect(box(card).hidden).toBe(true);
+    card.destroy();
+  });
+
+  it('movimento reduzido: quadro parado no minuto 0 com o minuto do equilíbrio no texto, sem relógio andando', () => {
+    vi.useFakeTimers();
+    setReduceMotion(true);
+    const card = createNodeCard(gs, cb);
+    card.setPressure('ok', 20, null, stats(0.5));
+    card.sync({ ...gs, replicas: 3 });
+    expect(box(card).dataset).toMatchObject({ phase: 'static', minute: '0', balanceMinute: '7' });
+    expect([use(card, 'old'), use(card, 'new')]).toEqual([75, 0]);
+    expect(box(card).textContent).toContain('min 7 de 20');
+    vi.advanceTimersByTime(4000);
+    expect(box(card).dataset.minute).toBe('0');
+    vi.advanceTimersByTime(SCALE_OUT_STATIC_MS);
+    expect(box(card).hidden).toBe(true);
+    card.destroy();
+  });
+
+  it('diminuir réplicas ou outra peça não mostram o quadro', () => {
+    const card = createNodeCard(gs, cb);
+    card.setPressure('ok', 20, null, stats(0.5));
+    card.sync({ ...gs, replicas: 1 });
+    expect(box(card).hidden).toBe(true);
+    const app = createNodeCard({ id: 'gs', type: 'app_server', label: 'API', replicas: 1, position: { x: 0, y: 0 } }, cb);
+    app.setPressure('ok', 20, null, stats(0.5));
+    app.sync({ id: 'gs', type: 'app_server', label: 'API', replicas: 3, position: { x: 0, y: 0 } });
+    expect(box(app).hidden).toBe(true);
+    card.destroy();
+    app.destroy();
   });
 });

@@ -832,6 +832,12 @@ export type UiStringKey =
   | 'node.flag.target'
   | 'node.note.refused'
   | 'node.note.failing'
+  | 'node.scale.old'
+  | 'node.scale.new'
+  | 'node.scale.clock'
+  | 'node.scale.moving'
+  | 'node.scale.balanced'
+  | 'node.scale.static'
   | 'node.replicasAria'
   | 'node.deleted'
   | 'inspector.allSettings'
@@ -1727,6 +1733,12 @@ export const CATALOG_EN: UiCatalog = {
   'node.flag.target': "Disaster target",
   'node.note.refused': "{n} refused",
   'node.note.failing': "{n} failing",
+  'node.scale.old': "Old ×{n}",
+  'node.scale.new': "New ×{n}",
+  'node.scale.clock': "min {m} of {total}",
+  'node.scale.moving': "Matches do not move: the new replicas fill up only with new matches.",
+  'node.scale.balanced': "Balanced at min {m}: the old matches have ended.",
+  'node.scale.static': "Matches do not move: the new replicas start empty and only catch up with the old ones at min {m} of {total}.",
   'node.replicasAria': "{n} replicas",
   'node.deleted': "{name} deleted.",
   'inspector.allSettings': "All settings",
