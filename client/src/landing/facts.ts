@@ -4,7 +4,7 @@
  */
 export const LANDING_FACTS = {
   quests: 5,
-  components: 27,
+  components: 28,
   failures: 18,
   achievements: 23,
   minRps: 500,

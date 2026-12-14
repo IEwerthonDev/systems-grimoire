@@ -1,5 +1,5 @@
 import type { ComponentNode } from '../schema/architecture-graph';
-import { computeRpsPerReplica, DEFAULT_VCPU, OUTBOX_POLLING_CAPACITY_SHARE, profileOf, SERVERLESS_CONCURRENCY_LIMIT } from './component-profiles';
+import { computeRpsPerReplica, DEFAULT_VCPU, gameRpsPerReplica, OUTBOX_POLLING_CAPACITY_SHARE, profileOf, SERVERLESS_CONCURRENCY_LIMIT } from './component-profiles';
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -93,6 +93,10 @@ export function capacityOf(node: ComponentNode, multiplier = 1, legacy = false):
       readRps: perReplica * replicas * multiplier,
       writeRps: perReplica * writeShare * replicas * multiplier,
     };
+  }
+  if (c?.kind === 'game_server') {
+    const perReplica = gameRpsPerReplica(c) * replicas * multiplier;
+    return { readRps: perReplica, writeRps: perReplica };
   }
   if (c?.kind === 'worker') {
     const perReplica = workerRpsPerReplica(c.concurrency, profile.readServiceMs);

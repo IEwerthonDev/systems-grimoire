@@ -231,6 +231,10 @@ export const FINDING_TEXTS: Readonly<Record<FindingCode, BilingualText>> = {
     { title: 'Escrita mandada para réplica só de leitura', why: 'Réplica copia o primário e não aceita escrita: 100\u00a0% das escritas desse serviço falham.', fix: 'Ligue o serviço a um primário (leitura e escrita) e deixe a réplica para leituras.' },
     { title: 'Writes sent to a read-only replica', why: 'A replica copies the primary and accepts no writes: 100% of this service\'s writes fail.', fix: 'Connect the service to a primary (read-write) and keep the replica for reads.' },
   ),
+  GAME_SESSION_MISROUTE: tx(
+    { title: 'Balanceador sem afinidade na frente do servidor de jogo', why: 'A partida vive na memória de uma réplica só. Espalhando as entradas sem saber a partida, com 4 réplicas 75\u00a0% delas caem num servidor que não tem a partida e falham. IP hash prende o jogador, não a partida.', fix: 'Use o algoritmo Por sessão (matchmaker) no Load Balancer, ou deixe o cliente falar direto com o servidor que o matchmaker devolveu.' },
+    { title: 'Balancer with no affinity in front of the game server', why: 'A match lives in the memory of one replica. Spreading inputs without knowing the match, with 4 replicas 75% of them land on a server that does not hold the match and fail. IP hash pins the player, not the match.', fix: 'Use the By session (matchmaker) algorithm on the Load Balancer, or let the client talk straight to the server the matchmaker handed out.' },
+  ),
   DUAL_WRITE: tx(
     { title: 'Grava no banco e publica na fila em dois passos', why: 'São 2 operações sem transação comum: se a fila cai depois do commit, o evento some; se o banco falha depois da publicação, sai um evento de um pedido que não existe.', fix: 'O serviço grava o pedido e o evento na mesma transação; um Outbox Relay lê o banco e publica na fila.' },
     { title: 'Writes the database and publishes to the queue in two steps', why: 'They are 2 operations with no shared transaction: if the queue fails after the commit the event is lost; if the database fails after publishing, an event goes out for an order that does not exist.', fix: 'The service writes the order and the event in the same transaction; an Outbox Relay reads the database and publishes to the queue.' },
@@ -269,6 +273,7 @@ export const COMPONENT_PURPOSE: Readonly<Record<string, Record<Locale, string>>>
   worker: { 'pt-BR': 'consome a fila fora da requisição', en: 'consumes the queue outside the request' },
   outbox_relay: { 'pt-BR': 'publica na fila o que o banco gravou, sem dual write', en: 'publishes to the queue what the database stored, with no dual write' },
   websocket_gateway: { 'pt-BR': 'mantém conexões abertas para empurrar mensagens', en: 'keeps connections open to push messages' },
+  game_server: { 'pt-BR': 'simula cada partida na memória, a N ticks por segundo', en: 'simulates each match in memory, N ticks per second' },
   rate_limiter: { 'pt-BR': 'corta o excesso de cada cliente com 429', en: 'cuts each client\'s excess with a 429' },
   search_engine: { 'pt-BR': 'busca por texto e proximidade', en: 'searches by text and proximity' },
   ml_service: { 'pt-BR': 'calcula ranking e recomendação', en: 'computes ranking and recommendations' },

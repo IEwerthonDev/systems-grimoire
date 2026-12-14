@@ -88,14 +88,14 @@ describe('component catalog — Tier 1', () => {
 });
 
 describe('component catalog — Tier 2', () => {
-  it('getComponentsForTier(2) returns exactly 27 component types', () => {
-    expect(getComponentsForTier(2)).toHaveLength(27);
+  it('getComponentsForTier(2) returns exactly 28 component types', () => {
+    expect(getComponentsForTier(2)).toHaveLength(28);
   });
 
   it('Tier 2 includes all Tier 1 types plus AD-017 additions', () => {
     const types = getComponentsForTier(2).map((c) => c.type);
     expect(types).toEqual(expect.arrayContaining([...TIER_2_TYPES]));
-    expect(new Set(types).size).toBe(27);
+    expect(new Set(types).size).toBe(28);
   });
 
   it('Tier 2 adds microservice, nosql_db, kafka, pub_sub, search_engine, waf, reverse_proxy, logging, notification, serverless, websocket_gateway, outbox_relay', () => {
@@ -134,10 +134,16 @@ describe('component catalog — Tier 2', () => {
     }
   });
 
-  it('getComponentsByCategory(2) groups all 27 types', () => {
+  it('getComponentsByCategory(2) groups all 28 types', () => {
     const grouped = getComponentsByCategory(2);
     const groupedTypes = [...grouped.values()].flat().map((c) => c.type);
-    expect(groupedTypes).toHaveLength(27);
+    expect(groupedTypes).toHaveLength(28);
+  });
+
+  it('Game Server é computação rara do tier 2 (AD-165)', () => {
+    const meta = getComponentMeta('game_server');
+    expect(meta.label).toBe('Game Server');
+    expect(CATEGORY_RARITY[meta.category]).toBe('rare');
   });
 
   it('Outbox Relay (CDC) é mensageria rara do tier 2', () => {

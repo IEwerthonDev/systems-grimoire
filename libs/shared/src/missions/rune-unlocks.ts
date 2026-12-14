@@ -15,6 +15,17 @@ export const MISSION_RUNES: Readonly<Record<MissionId, readonly ComponentType[]>
   'delivery-app': ['serverless', 'outbox_relay', 'monitoring', 'logging'],
 };
 
+/**
+ * Runes no mission of the track brings: they only open in the Laboratório (AD-165). The Game Server fits none of the
+ * five problems, and the Ultimato ruleset `v3` knows nothing of it.
+ */
+export const LAB_ONLY_RUNES: readonly ComponentType[] = ['game_server'];
+
+/** Whether the Grimório of this mode shows the rune at all: Laboratório-only runes stay out of missions and the Ultimato. */
+export function runeShownIn(type: ComponentType, where: { sandbox: boolean }): boolean {
+  return where.sandbox || !LAB_ONLY_RUNES.includes(type);
+}
+
 const TRACK = Object.keys(MISSION_RUNES) as MissionId[];
 
 const isTrackMission = (id: string): id is MissionId => (TRACK as string[]).includes(id);
@@ -47,6 +58,7 @@ export function unlockedRunes(missionId: string, sealed: (id: MissionId) => bool
  */
 export function runeAvailableIn(type: ComponentType, problemId?: string): boolean {
   if (problemId === undefined || problemId === SANDBOX_PROBLEM_ID) return true;
+  if (LAB_ONLY_RUNES.includes(type)) return false;
   const open = unlockedRunes(problemId);
   return open ? open.has(type) : MISSION_RUNES['url-shortener'].includes(type);
 }

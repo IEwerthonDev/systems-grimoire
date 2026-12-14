@@ -67,6 +67,14 @@ export function assessConnectionPair(
     );
   }
 
+  if (toType === 'game_server' && (fromType === 'api_gateway' || fromType === 'reverse_proxy')) {
+    return assess(
+      'warn',
+      'Proxy comum não sabe a partida: com 2+ réplicas, ele manda entradas pra servidores que não têm a partida. Use um Load Balancer Por sessão (matchmaker) ou ligue o cliente direto.',
+      'A plain proxy does not know the match: with 2+ replicas it sends inputs to servers that do not hold the match. Use a Load Balancer By session (matchmaker) or connect the client straight to it.',
+    );
+  }
+
   if (DATABASES.has(fromType) && MESSAGING.has(toType)) {
     return assess(
       'warn',

@@ -4,6 +4,8 @@ import type { ComponentType } from '../schema/component-types';
 import { normalizeGraph } from '../schema/normalize-graph';
 import { analyzeTopology } from './analyze-topology';
 import { evaluateSimulation } from './evaluate-simulation';
+import { scaleOutLoad } from './game-server';
+import { GAME_INPUTS_PER_PLAYER_SEC, GAME_MATCH_MINUTES } from './component-profiles';
 
 /** Auditoria das runas: cada uma sozinha e com as vizinhas típicas, contra o que acontece na vida real. */
 
@@ -681,5 +683,114 @@ describe('Load Balancer gerenciado não é ponto único de falha', () => {
   });
   it('o Ultimato (ruleset v3) mantém o SPOF antigo no balanceador (as ofertas leem os achados)', () => {
     expect(codes(front(1, 'v3'))).toContain('SPOF:lb');
+  });
+});
+
+describe('Game Server: servidor com estado, partida presa a uma réplica (AD-165)', () => {
+  const gs = (tickRate = 30, playersPerMatch = 10, vcpu = 4): ComponentConfig => ({ kind: 'game_server', tickRate, playersPerMatch, vcpu });
+  const lb = (algorithm: 'round_robin' | 'least_conn' | 'ip_hash' | 'session'): ComponentConfig => ({ kind: 'lb', algorithm, healthCheck: true });
+  const nosql = { kind: 'nosql_db', accessPattern: 'read_write', topologyRole: 'primary', model: 'document', shardCount: 4, consistency: 'quorum' } as unknown as ComponentConfig;
+  function arena(opts: { replicas?: number; config?: ComponentConfig; front?: ComponentConfig | 'direct'; players?: number; rps?: number } = {}): ArchitectureGraph {
+    const front = opts.front ?? 'direct';
+    const nodes = [node('c', 'client_mobile'), node('gs', 'game_server', opts.replicas ?? 2, opts.config ?? gs()), node('db', 'nosql_db', 1, nosql)];
+    const edges = [edge('gs', 'db')];
+    if (front === 'direct') edges.push(edge('c', 'gs'));
+    else {
+      nodes.push(node('lb', 'load_balancer', 1, front));
+      edges.push(edge('c', 'lb'), edge('lb', 'gs'));
+    }
+    return { nodes, edges, simulation: { ...sim(opts.rps ?? (opts.players ?? 600) * GAME_INPUTS_PER_PLAYER_SEC, 50), ...(opts.players ? { concurrentUsers: opts.players } : {}) } };
+  }
+
+  it('capacidade é por partidas inteiras: 4 vCPU a 30 ticks/s com 0,25 ms por jogador por tick cabem 53 partidas de 10 (530 jogadores) por réplica', () => {
+    const g = normalizeGraph(arena({ replicas: 1 }));
+    const ev = evaluateSimulation(arena({ replicas: 1, players: 265 }));
+    expect(g.nodes.find((n) => n.id === 'gs')!.config).toEqual(gs());
+    expect(ev.runtime.gs!.capacityRps).toBe(530 * 30);
+    expect(ev.runtime.gs!.utilization).toBeCloseTo(0.5, 2);
+  });
+
+  it('o custo é o da máquina: vCPU × US$ 15,50 por réplica', () => {
+    const ev = evaluateSimulation(arena({ replicas: 3, config: gs(30, 10, 8) }));
+    expect(ev.costByNode!.gs).toBe(3 * 8 * 15.5);
+  });
+
+  it('sem usuários simultâneos, os jogadores vêm das entradas: cada um manda 30 por segundo', () => {
+    const ev = evaluateSimulation(arena({ replicas: 2, rps: 2 * 530 * 30 * 0.5 }));
+    expect(ev.runtime.gs!.utilization).toBeCloseTo(0.5, 2);
+  });
+
+  it('tick alto satura a CPU: os mesmos jogadores que cabem a 30 ticks/s estouram a 128, e o motivo é a CPU do tick', () => {
+    const players = 800;
+    const at30 = evaluateSimulation(arena({ players }));
+    const at128 = evaluateSimulation(arena({ players, config: gs(128) }));
+    expect(at30.nodes.gs).not.toBe('hot');
+    expect(at128.nodes.gs).toBe('hot');
+    expect(at128.reasonCodes.gs!.code).toBe('game-tick-cpu');
+    expect(at128.availability).toBeLessThan(at30.availability);
+  });
+
+  it('tick mais alto responde mais rápido: a entrada espera meio tick (16,7 ms a 30, 3,9 ms a 128)', () => {
+    const slow = evaluateSimulation(arena({ players: 100 }));
+    const fast = evaluateSimulation(arena({ players: 100, config: gs(128) }));
+    expect(slow.p99LatencyMs - fast.p99LatencyMs).toBeGreaterThan(10);
+  });
+
+  it('partida que não cabe numa máquina não roda: 100 jogadores a 128 ticks/s precisam de 3,2 vCPU e 1 vCPU não hospeda nenhuma', () => {
+    const ev = evaluateSimulation(arena({ players: 100, config: gs(128, 100, 1) }));
+    expect(ev.runtime.gs!.capacityRps).toBe(0);
+    expect(ev.availability).toBeLessThan(1);
+    expect(evaluateSimulation(arena({ players: 100, config: gs(128, 100, 4) })).availability).toBeGreaterThan(99);
+  });
+
+  it('LB sem afinidade na frente de 4 réplicas: 75 % das entradas caem num servidor sem a partida, e o juiz aponta', () => {
+    for (const algorithm of ['round_robin', 'least_conn', 'ip_hash'] as const) {
+      const g = arena({ replicas: 4, front: lb(algorithm), players: 400 });
+      const ev = evaluateSimulation(g);
+      expect(ev.availability, algorithm).toBeLessThan(30);
+      expect(codes(g), algorithm).toContain('GAME_SESSION_MISROUTE:lb,gs');
+    }
+  });
+
+  it('LB Por sessão (matchmaker) ou cliente direto no servidor: nenhuma entrada se perde', () => {
+    for (const g of [arena({ replicas: 4, front: lb('session'), players: 400 }), arena({ replicas: 4, players: 400 })]) {
+      expect(evaluateSimulation(g).availability).toBeGreaterThan(99);
+      expect(codes(g).filter((c) => c.startsWith('GAME_SESSION_MISROUTE'))).toEqual([]);
+    }
+  });
+
+  it('com 1 réplica não há para onde errar, mas ela é ponto único de falha', () => {
+    const g = arena({ replicas: 1, front: lb('round_robin'), players: 100 });
+    expect(codes(g)).not.toContain('GAME_SESSION_MISROUTE:lb,gs');
+    expect(codes(g)).toContain('SPOF:gs');
+  });
+
+  it('instância que cai derruba as partidas dela mesmo com health check: 1 de 4 réplicas = 25 % dos jogadores; um App Server sem estado não perde nada', () => {
+    const g = arena({ replicas: 4, front: lb('session'), players: 400 });
+    const crash = evaluateSimulation(g, { eventId: 'instance_crash', targetNodeId: 'gs' });
+    expect(crash.availability).toBeGreaterThan(70);
+    expect(crash.availability).toBeLessThan(80);
+    const app = { ...g, nodes: g.nodes.map((n) => (n.id === 'gs' ? node('gs', 'app_server', 12) : n)) };
+    expect(evaluateSimulation(app, { eventId: 'instance_crash', targetNodeId: 'gs' }).availability).toBeGreaterThan(99);
+  });
+
+  it('escalar no meio não move partidas: de 2 para 4 réplicas a 150 %, as antigas seguem cheias e só esfriam conforme as partidas acabam', () => {
+    const playersPerReplica = 530;
+    const players = 2 * playersPerReplica * 1.5;
+    const at = (minute: number) => scaleOutLoad({ players, fromReplicas: 2, toReplicas: 4, playersPerReplica, matchMinutes: GAME_MATCH_MINUTES, minute });
+    expect(at(0).oldReplica).toBeCloseTo(1.5, 5);
+    expect(at(0).newReplica).toBe(0);
+    expect(at(5).oldReplica).toBeGreaterThan(1);
+    expect(at(5).newReplica).toBeGreaterThan(0);
+    expect(at(10).oldReplica).toBeCloseTo(0.75, 5);
+    expect(at(10).newReplica).toBeCloseTo(0.75, 5);
+    // o regime que o motor mostra é esse equilíbrio, depois que as partidas giram
+    expect(evaluateSimulation(arena({ replicas: 4, players })).runtime.gs!.utilization).toBeCloseTo(0.75, 2);
+  });
+
+  it('o Ultimato (ruleset v3) não conhece a regra de afinidade', () => {
+    const g = arena({ replicas: 4, front: lb('round_robin'), players: 400 });
+    g.simulation = { ...g.simulation!, engineRules: 'v3' };
+    expect(evaluateSimulation(g).availability).toBeGreaterThan(99);
   });
 });

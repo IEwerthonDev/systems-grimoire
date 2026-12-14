@@ -39,6 +39,7 @@ const EN: Record<ComponentType, RuneBlurb> = {
     description: 'Reads the database log or outbox table and publishes to the broker the events stored in the same transaction as the write.',
     whenToUse: 'Storing and publishing without a dual write',
   },
+  game_server: { description: 'Stateful server that keeps each match in memory and simulates it N ticks per second.', whenToUse: 'Real-time multiplayer matches' },
 };
 
 export function runeBlurb(type: ComponentType, locale: Locale): RuneBlurb {

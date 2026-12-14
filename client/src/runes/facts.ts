@@ -9,6 +9,14 @@ import {
   AUTH_LOGIN_SHARE,
   AUTH_SECONDS_BETWEEN_REQUESTS,
   DNS_LOOKUP_SHARE,
+  DEFAULT_GAME_TICK_RATE,
+  DEFAULT_PLAYERS_PER_MATCH,
+  GAME_CPU_MS_PER_PLAYER_TICK,
+  GAME_INPUTS_PER_PLAYER_SEC,
+  GAME_MATCH_MINUTES,
+  gameMatchesPerReplica,
+  gamePlayersPerReplica,
+  gameTickWaitMs,
   MOBILE_RADIO_RTT_MS,
   jwtAuthShare,
   SERVERLESS_CONCURRENCY_LIMIT,
@@ -67,6 +75,8 @@ function node(type: ComponentType, config?: ComponentConfig, replicas = 1): Comp
 function readCapacity(type: ComponentType, config?: ComponentConfig): number {
   return capacityOf(node(type, config)).readRps;
 }
+
+const gameSizing = (tickRate: number) => ({ tickRate, playersPerMatch: DEFAULT_PLAYERS_PER_MATCH, vcpu: DEFAULT_VCPU });
 
 /** Numbers every sheet may quote, taken from the engine at render time so the text never drifts from it. */
 export function engineFacts(locale: RuneLocale): Record<string, string> {
@@ -133,6 +143,16 @@ export function engineFacts(locale: RuneLocale): Record<string, string> {
     authEverySec: `${n(AUTH_SECONDS_BETWEEN_REQUESTS)} s`,
     authJwtPct: pct(locale, jwtAuthShare(3600), 2),
     authJwt60Pct: pct(locale, jwtAuthShare(60), 0),
+    gameCpuMs: `${n(GAME_CPU_MS_PER_PLAYER_TICK, 2)} ms`,
+    gameTick: n(DEFAULT_GAME_TICK_RATE),
+    gamePlayersPerMatch: n(DEFAULT_PLAYERS_PER_MATCH),
+    gameMatches4: n(gameMatchesPerReplica(gameSizing(DEFAULT_GAME_TICK_RATE))),
+    gamePlayers4: n(gamePlayersPerReplica(gameSizing(DEFAULT_GAME_TICK_RATE))),
+    gamePlayers128: n(gamePlayersPerReplica(gameSizing(128))),
+    gameInputs: n(GAME_INPUTS_PER_PLAYER_SEC),
+    gameWait30: ms(gameTickWaitMs(DEFAULT_GAME_TICK_RATE)),
+    gameWait128: ms(gameTickWaitMs(128)),
+    gameMatchMinutes: `${n(GAME_MATCH_MINUTES)} min`,
   };
 }
 

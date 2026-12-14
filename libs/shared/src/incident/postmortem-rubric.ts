@@ -73,6 +73,7 @@ const FIX_BY_FINDING: Partial<Record<FindingCode, string[]>> = {
   HOT_PARTITION: ['shard', 'particao', 'partition', 'chave', 'key'],
   MISSING_MQ: ['fila', 'queue'],
   DUAL_WRITE: ['outbox', 'cdc'],
+  GAME_SESSION_MISROUTE: ['sessao', 'session', 'matchmaker', 'afinidade', 'affinity', 'sticky'],
   DUPLICATE_WRITES: ['idempot', 'chave', 'key', 'dedup'],
 };
 

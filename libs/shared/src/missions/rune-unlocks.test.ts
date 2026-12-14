@@ -1,15 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { getComponentsByCategory } from '../catalog/component-catalog';
 import { MISSION_FIXTURES, MISSIONS } from './fichas';
-import { MISSION_RUNES, missionNumber, newRunesOf, runeUnlockMission, unlockedRunes } from './rune-unlocks';
+import { LAB_ONLY_RUNES, MISSION_RUNES, missionNumber, newRunesOf, runeAvailableIn, runeShownIn, runeUnlockMission, unlockedRunes } from './rune-unlocks';
+import { SANDBOX_PROBLEM_ID } from '../schema/normalize-graph';
+import { RUNE_TYPES } from '../rogue/offer';
 
 const allTypes = [...getComponentsByCategory(2).values()].flat().map((m) => m.type);
 
 describe('runas por missão (AD-116)', () => {
-  it('cada runa do catálogo abre em exatamente uma missão', () => {
+  it('cada runa do catálogo abre em exatamente uma missão, ou só no Laboratório', () => {
     const assigned = Object.values(MISSION_RUNES).flat();
     expect(new Set(assigned).size).toBe(assigned.length);
-    expect([...assigned].sort()).toEqual([...allTypes].sort());
+    expect([...assigned, ...LAB_ONLY_RUNES].sort()).toEqual([...allTypes].sort());
+  });
+
+  it('AD-165: o Game Server só aparece e só vale no Laboratório, nunca numa missão nem no Ultimato', () => {
+    expect(runeAvailableIn('game_server', SANDBOX_PROBLEM_ID)).toBe(true);
+    for (const m of MISSIONS) {
+      expect(runeAvailableIn('game_server', m.id)).toBe(false);
+      expect(unlockedRunes(m.id, () => true)!.has('game_server')).toBe(false);
+    }
+    expect(runeUnlockMission('game_server')).toBeNull();
+    expect(runeShownIn('game_server', { sandbox: true })).toBe(true);
+    expect(runeShownIn('game_server', { sandbox: false })).toBe(false);
+    expect(runeShownIn('load_balancer', { sandbox: false })).toBe(true);
+    expect(RUNE_TYPES).not.toContain('game_server');
   });
 
   it('a ordem das runas segue a trilha das missões', () => {

@@ -108,7 +108,8 @@ export interface WsConfig {
   reconnectBackoff?: boolean;
 }
 
-export type LbAlgorithm = 'round_robin' | 'least_conn' | 'ip_hash';
+/** `session`: routes each request by the match the matchmaker assigned, so a whole match lands on one game server (AD-165). */
+export type LbAlgorithm = 'round_robin' | 'least_conn' | 'ip_hash' | 'session';
 
 export interface LbConfig {
   kind: 'lb';
@@ -197,6 +198,15 @@ export interface OutboxConfig {
   pollIntervalMs: number;
 }
 
+/** Game server (AD-165): holds each match in memory and simulates it `tickRate` times per second. */
+export interface GameServerConfig {
+  kind: 'game_server';
+  tickRate: number;
+  playersPerMatch: number;
+  /** Instance size in vCPU (powers of two); with the tick rate it sets how many matches fit in one replica. */
+  vcpu: number;
+}
+
 export type NotificationChannel = 'push' | 'email' | 'sms';
 
 export interface NotificationConfig {
@@ -222,7 +232,8 @@ export type ComponentConfig =
   | ComputeConfig
   | WorkerConfig
   | NotificationConfig
-  | OutboxConfig;
+  | OutboxConfig
+  | GameServerConfig;
 
 export interface ComponentNode {
   id: string;
@@ -327,6 +338,8 @@ export type FindingCode =
   | 'NO_SINK'
   /** A service whose only databases are read-only replicas: every write it gets fails (AD-130). */
   | 'WRITE_TO_READ_REPLICA'
+  /** A distributor with no session routing feeds a game server with more than one replica: inputs land on servers without the match (AD-165). */
+  | 'GAME_SESSION_MISROUTE'
   /** A service writes the database and publishes to a queue in two separate steps (AD-138). */
   | 'DUAL_WRITE'
   /** A service or worker writes a database again when a retry or a redelivery repeats a write: no idempotency (AD-142). */

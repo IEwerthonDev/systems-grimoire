@@ -1,7 +1,7 @@
 import type { ConnectionEdge, ArchitectureGraph, ComponentNode } from '../schema/architecture-graph';
 import type { ComponentType } from '../schema/component-types';
 import { DEFAULT_WS_CONNECTIONS_PER_REPLICA } from '../schema/normalize-graph';
-import { DNS_LOOKUP_SHARE, jwtAuthShare, OUTBOX_WRITE_EXTRA, profileOf, type FlowRole } from './component-profiles';
+import { DNS_LOOKUP_SHARE, gamePlayersPerReplica, jwtAuthShare, OUTBOX_WRITE_EXTRA, profileOf, type FlowRole } from './component-profiles';
 import { blendedCapacity, capacityOf } from './node-capacity';
 
 export interface Rw {
@@ -430,8 +430,16 @@ function sourceLoads(ctx: FlowContext, node: ComponentNode, flows: readonly Sour
   return [...loads.values()];
 }
 
-/** Open connections a WebSocket Gateway holds, spread evenly over the gateways that receive traffic. */
+/**
+ * Open connections a WebSocket Gateway holds, or players a game server keeps in its matches (AD-165), spread evenly
+ * over the pieces of that type that receive traffic.
+ */
 function connectionUtilization(node: ComponentNode, connections: number, gateways: number, multiplier: number): number {
+  if (node.config?.kind === 'game_server') {
+    if (connections <= 0 || gateways <= 0) return 0;
+    const capacity = gamePlayersPerReplica(node.config) * Math.max(1, node.replicas ?? 1) * multiplier;
+    return capacity <= 0 ? Number.POSITIVE_INFINITY : connections / gateways / capacity;
+  }
   if (node.type !== 'websocket_gateway' || connections <= 0 || gateways <= 0) return 0;
   const perReplica = node.config?.kind === 'ws' ? node.config.connectionsPerReplica ?? DEFAULT_WS_CONNECTIONS_PER_REPLICA : DEFAULT_WS_CONNECTIONS_PER_REPLICA;
   const capacity = perReplica * Math.max(1, node.replicas ?? 1) * multiplier;
@@ -589,7 +597,9 @@ export function propagate(
   const edgeLoad: Record<string, Rw> = {};
   const sourceFlows = options.sourceFlows && options.sourceFlows.length > 0 ? options.sourceFlows : null;
   const connections = Math.max(0, options.connections ?? 0);
-  const gateways = graph.nodes.filter((n) => n.type === 'websocket_gateway' && (ctx.incoming.get(n.id)?.length ?? 0) > 0).length;
+  const fed = (type: ComponentType) => graph.nodes.filter((n) => n.type === type && (ctx.incoming.get(n.id)?.length ?? 0) > 0).length;
+  const gateways = fed('websocket_gateway');
+  const gameServers = fed('game_server');
   const pull = !options.queuesPush;
   const paced = new Set<string>();
   const pacedBy = new Map<string, string>();
@@ -653,7 +663,7 @@ export function propagate(
     // AD-155: an Auth in series with JWT only works for login and refresh; down, it fails only those (tokens keep working)
     const lookups = lookupShare(ctx, node, options);
     const rhoRps = passThrough || !Number.isFinite(capacity) ? 0 : (kept * lookups) / Math.max(capacity, 1e-9);
-    const rhoConn = total > 0 ? connectionUtilization(node, connections, gateways, capacityMultiplier[id] ?? 1) : 0;
+    const rhoConn = total > 0 ? connectionUtilization(node, connections, node.type === 'game_server' ? gameServers : gateways, capacityMultiplier[id] ?? 1) : 0;
     const rho = Math.max(rhoRps, rhoConn);
     const onlyLookupsFail = lookups < 1 && (!ctx.down.has(id) || node.type === 'auth_service');
     const overflowServed = rho > 1 ? (onlyLookupsFail ? 1 - lookups * (1 - 1 / rho) : 1 / rho) : 1;

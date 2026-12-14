@@ -639,6 +639,21 @@
       }
     },
     {
+      "id": "game_server",
+      "tipo": "componente",
+      "escola": "compute",
+      "nome": {
+        "pt": "Servidor de jogo",
+        "en": "Game Server"
+      },
+      "metafora": "Servidor com o direcional de um controle no painel e, embaixo, a linha do tempo marcada pelos ticks da simulação.",
+      "referencias": [],
+      "arquivos": {
+        "simples": "simples/game_server.svg",
+        "detalhada": "detalhada/game_server.svg"
+      }
+    },
+    {
       "id": "notification",
       "tipo": "componente",
       "escola": "messaging",

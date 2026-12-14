@@ -138,6 +138,10 @@ GLYPHS = {
         'd': 'M11 5.5c0 .83-1.8 1.5-4 1.5S3 6.33 3 5.5 4.8 4 7 4s4 .67 4 1.5Z M3 5.5v13c0 .83 1.8 1.5 4 1.5s4-.67 4-1.5v-13 M3 12c0 .83 1.8 1.5 4 1.5s4-.67 4-1.5 M13 12h8 M18.5 9.5 21 12l-2.5 2.5 M13.5 17h2 M17.5 17h2',
         'nodes': [(16, 12, 1.15, 'a')],
     },
+    'game_server': {
+        'd': 'M5 3.5h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2Z M6.5 8h4 M8.5 6v4 M12 12.5v3.5 M3 17.75h18 M5.5 15.75v4 M12 16v3.75 M18.5 15.75v4',
+        'nodes': [(15.75, 8, 1.15, 'a')],
+    },
     'notification': {
         'd': 'M6 16.5V11a6 6 0 0 1 9-5.2 M18 11v5.5l1.5 2h-15l1.5-2 M10 20.5a2 2 0 0 0 4 0 M12 3.25V5',
         'nodes': [(18.25, 6.25, 1.6, 'a')],
@@ -239,6 +243,8 @@ META = {
                 [('Lucide radio-tower', 'https://lucide.dev/icons/radio-tower'), ('Tabler broadcast', 'https://tabler.io/icons/icon/broadcast'), ('game-icons megaphone', 'https://game-icons.net/1x1/delapouite/megaphone.html')]),
     'outbox_relay': ('messaging', 'Outbox Relay (CDC)', 'Outbox Relay (CDC)', 'Banco com uma seta que sai dele e segue adiante, e o tracejado do log por baixo: quem lê o que o banco gravou e entrega.',
                      []),
+    'game_server': ('compute', 'Servidor de jogo', 'Game Server', 'Servidor com o direcional de um controle no painel e, embaixo, a linha do tempo marcada pelos ticks da simulação.',
+                    []),
     'notification': ('messaging', 'Notificação', 'Notification', 'Sino com o ponto de aviso aceso.',
                      [('Lucide bell-dot', 'https://lucide.dev/icons/bell-dot'), ('AWS SNS (Architecture Icons)', 'https://aws.amazon.com/architecture/icons/'), ('game-icons ringing-bell', 'https://game-icons.net/1x1/lorc/ringing-bell.html')]),
     'monitoring': ('observability', 'Monitoramento', 'Monitoring', 'Tela com linha de pulso.',

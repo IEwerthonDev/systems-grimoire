@@ -38,6 +38,7 @@ const USES: Record<string, Record<Locale, UseEntry>> = {
   waf: { 'pt-BR': { use: 'barra ataques HTTP', words: ['firewall', 'ataque', 'seguranca', 'bot'] }, en: { use: 'blocks HTTP attacks', words: ['firewall', 'attack', 'security', 'bot'] } },
   logging: { 'pt-BR': { use: 'registro de eventos', words: ['log', 'auditoria', 'erro', 'rastreio'] }, en: { use: 'event records', words: ['log', 'audit', 'error', 'trace'] } },
   outbox_relay: { 'pt-BR': { use: 'publica o que o banco gravou', words: ['outbox', 'cdc', 'dual write', 'evento', 'log do banco', 'transacao'] }, en: { use: 'publishes what the database stored', words: ['outbox', 'cdc', 'dual write', 'event', 'database log', 'transaction'] } },
+  game_server: { 'pt-BR': { use: 'partida em tempo real', words: ['jogo', 'partida', 'multijogador', 'tick', 'matchmaker', 'sessao', 'estado'] }, en: { use: 'real-time match', words: ['game', 'match', 'multiplayer', 'tick', 'matchmaker', 'session', 'state'] } },
   websocket_gateway: { 'pt-BR': { use: 'conexão em tempo real', words: ['tempo real', 'chat', 'presenca', 'socket', 'push'] }, en: { use: 'real-time connection', words: ['real time', 'chat', 'presence', 'socket', 'push'] } },
 };
 

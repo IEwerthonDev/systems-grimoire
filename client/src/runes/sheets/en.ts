@@ -568,6 +568,35 @@ export const SHEETS_EN: RuneSheets = {
       { term: 'Dual write', def: 'Writing the database and publishing to the queue in two separate steps, with no shared transaction.' },
     ],
   },
+  game_server: {
+    what: 'A stateful server: it keeps each match in memory and simulates it many times per second (the ticks), sending the result to every player in it.',
+    problem: 'In a shooter with 10 people per match, one party has to decide whether a shot hit, or every phone sees something different. That referee is the match server: it takes everyone\'s inputs, moves the world forward each tick and sends back the state. Since the match lives in its memory, every player of that match must talk to that same machine until the end.',
+    how: [
+      'The player asks for a match; the matchmaker groups similar players and books a slot on a server with room.',
+      'The matchmaker returns that server\'s address (or the Load Balancer routes by the match session), and every input of that match goes to it.',
+      'On each tick the server applies the inputs, simulates physics and hits and sends the new state to the players; more ticks per second means faster response and more CPU.',
+      'When the match ends it stores the result in a database and frees the slot for a new match.',
+    ],
+    diagram: { cols: [['Players'], ['Matchmaker'], ['Game Server'], ['Database']], hi: 'Game Server', caption: 'The matchmaker places each match on one server; all its inputs go there, and it stores the result at the end.' },
+    when: ['Real-time matches with several people: shooters, racing, fighting, sports, battles.', 'When the server must be the authority (against cheating, and so everyone sees the same world).'],
+    whenNot: ['Turn-based or asynchronous games (correspondence chess, leaderboards): a stateless API with a database does it and scales far more easily.', 'To keep data that must survive: what sits in the server\'s memory is gone when it falls. Progress, inventory and results go to the database.'],
+    cost: '{monthly} per replica per month in the game ({defaultVcpu} vCPUs at {vcpuUsd} each). The cost grows with players × ticks per second, not with requests.',
+    mistake: 'Putting a plain balancer (round robin) in front of several replicas. A match\'s inputs spread over servers that never heard of it, and most of them fail. IP hash does not save you either: it pins the player, not the match.',
+    example: 'An online football game: the matchmaker groups 10 people, books a slot on a server and returns its address; the 10 phones send commands to it {gameInputs} times per second and the server runs the game at {gameTick} ticks per second until the final whistle.',
+    game: [
+      'Each player costs {gameCpuMs} of CPU per tick and a match never spans two machines: with {defaultVcpu} vCPUs at {gameTick} ticks/s and {gamePlayersPerMatch} players per match, {gameMatches4} matches ({gamePlayers4} players) fit per replica; at 128 ticks/s, only {gamePlayers128}. Players come from Concurrent users or from the inputs ({gameInputs} per second each). Above that, the reason is tick CPU.',
+      'An input waits for the next tick: {gameWait30} at {gameTick} ticks/s, {gameWait128} at 128. A Load Balancer without the By session algorithm (or a plain proxy) in front of N replicas sends 1 − 1/N of the inputs to the wrong server: affinity finding, and those inputs fail. A client talking straight to the server the matchmaker gave also works.',
+      'An instance that falls takes its matches with it, even with a health check: 1 of 4 replicas is 25% of the players out. Scaling does not move running matches: new replicas only get new matches, and the full ones cool down as matches end (~{gameMatchMinutes} each). With 1 replica it is a SPOF. Only in the Free lab.',
+    ],
+    versus: [
+      { title: 'Game Server or App Server?', body: 'The App Server keeps nothing between requests: any replica serves any request and scaling is just adding machines. The Game Server keeps the match in memory: each match has an owner, routing must know the owner and losing the machine loses the match.' },
+      { title: 'Game Server or WebSocket Gateway?', body: 'Both hold open connections. The gateway only relays messages and any instance will do; the game server computes the world every tick, and its limit is CPU per tick, not connections.' },
+    ],
+    terms: [
+      { term: 'Tick', def: 'One step of the simulation: the server reads the inputs, moves the world forward and sends the state. 30 ticks per second = one step every 33 ms.' },
+      { term: 'Matchmaker', def: 'The service that groups players into a match and picks the server it runs on.' },
+    ],
+  },
   notification: {
     what: "The service that sends push, e-mail or SMS to the user, talking to each channel's providers.",
     problem: "Sending e-mail from inside checkout makes the order hostage to the e-mail provider. If the provider is slow, checkout is slow. And if the same event arrives twice, the customer gets two paid SMS.",

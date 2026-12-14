@@ -218,6 +218,8 @@ export function resolveChaosEffects(
         if (replicasOf(target) > 1 && blindLoadBalancerTargets(normalized).has(target.id)) {
           err[target.id] = 1 / replicasOf(target);
         }
+        // AD-165: the matches live in the memory of the replica that fell; a health check sends new matches elsewhere, never those
+        if (target.type === 'game_server' && replicasOf(target) > 1) err[target.id] = 1 / replicasOf(target);
       }
       break;
     case 'cache_stampede':

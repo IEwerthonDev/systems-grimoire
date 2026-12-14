@@ -70,6 +70,53 @@ export function jwtAuthShare(tokenTtlSec: number): number {
   return Math.min(1, AUTH_LOGIN_SHARE + AUTH_SECONDS_BETWEEN_REQUESTS / Math.max(1, tokenTtlSec));
 }
 
+export const DEFAULT_VCPU = 4;
+export const VCPU_SIZES: readonly number[] = [1, 2, 4, 8, 16, 32, 64];
+export const COMPUTE_USD_PER_VCPU_MONTH = 15.5;
+
+/**
+ * Game server (AD-165). It keeps every match in memory and advances it `tickRate` times per second; one player costs
+ * this much CPU on each tick (movement, hit checks and the state sent back to them).
+ */
+export const GAME_CPU_MS_PER_PLAYER_TICK = 0.25;
+/** Ticks per second the Inspector offers; 30 is the default, 128 the competitive shooter. */
+export const GAME_TICK_RATES: readonly number[] = [10, 20, 30, 60, 128];
+export const DEFAULT_GAME_TICK_RATE = 30;
+export const DEFAULT_PLAYERS_PER_MATCH = 10;
+export const MIN_PLAYERS_PER_MATCH = 2;
+export const MAX_PLAYERS_PER_MATCH = 100;
+/** Inputs a player's client sends per second, whatever the server tick: turns requests per second into players. */
+export const GAME_INPUTS_PER_PLAYER_SEC = 30;
+/** How long a match lasts: after a scale-out, the full replicas only empty as their matches end. */
+export const GAME_MATCH_MINUTES = 20;
+
+export interface GameServerSizing {
+  tickRate: number;
+  playersPerMatch: number;
+  vcpu: number;
+}
+
+/** Whole matches one replica simulates: a match never spans two servers, so a slice that does not fit a match is idle. */
+export function gameMatchesPerReplica(s: GameServerSizing): number {
+  const cpuMsPerMatchSecond = Math.max(1, s.tickRate) * GAME_CPU_MS_PER_PLAYER_TICK * Math.max(1, s.playersPerMatch);
+  return Math.floor((Math.max(0, s.vcpu) * 1000) / cpuMsPerMatchSecond + 1e-9);
+}
+
+/** Players one replica holds at once: whole matches × players per match. */
+export function gamePlayersPerReplica(s: GameServerSizing): number {
+  return gameMatchesPerReplica(s) * Math.max(1, s.playersPerMatch);
+}
+
+/** Inputs per second one replica takes: its players × the inputs each sends. */
+export function gameRpsPerReplica(s: GameServerSizing): number {
+  return gamePlayersPerReplica(s) * GAME_INPUTS_PER_PLAYER_SEC;
+}
+
+/** An input waits for the next tick: half the tick interval on average. */
+export function gameTickWaitMs(tickRate: number): number {
+  return 1000 / (2 * Math.max(1, tickRate));
+}
+
 function uniform(
   role: FlowRole,
   serviceMs: number,
@@ -151,6 +198,13 @@ export const COMPONENT_PROFILES: Record<ComponentType, ComponentProfile> = {
   kafka: { ...uniform('queue', 3, 50_000, SELF, 220), writeServiceMs: 6 },
   pub_sub: uniform('queue', 5, 30_000, 0.9995, 20, 0.4),
   outbox_relay: uniform('queue', OUTBOX_LOG_TAILING_DELAY_MS, 5_000, SELF, 45),
+  game_server: uniform(
+    'compute',
+    gameTickWaitMs(DEFAULT_GAME_TICK_RATE),
+    gameRpsPerReplica({ tickRate: DEFAULT_GAME_TICK_RATE, playersPerMatch: DEFAULT_PLAYERS_PER_MATCH, vcpu: DEFAULT_VCPU }),
+    SELF,
+    COMPUTE_USD_PER_VCPU_MONTH * DEFAULT_VCPU,
+  ),
   monitoring: uniform('sink', 0, 100_000, 0.999, 40),
   logging: uniform('sink', 0, 100_000, 0.999, 60),
   notification: uniform('sink', 0, 1_000, 0.999, 20, 0.5),
@@ -163,10 +217,6 @@ export const TRAFFIC_TIER_RPS: Record<number, number> = {
   4: 25_000,
   5: 80_000,
 };
-
-export const DEFAULT_VCPU = 4;
-export const VCPU_SIZES: readonly number[] = [1, 2, 4, 8, 16, 32, 64];
-export const COMPUTE_USD_PER_VCPU_MONTH = 15.5;
 
 /** One vCPU gives 1000 ms of CPU per second: requests per second = vCPU × 1000 ÷ CPU ms per request. */
 export function rpsPerReplica(vcpu: number, cpuMsPerRequest: number): number {

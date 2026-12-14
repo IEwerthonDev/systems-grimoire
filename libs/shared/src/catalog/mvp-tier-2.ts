@@ -1,6 +1,6 @@
 import type { ComponentTypeMeta } from '../schema/component-types';
 
-/** AD-017 Tier 2 additions — 12 types on top of Tier 1 (27 total; +websocket_gateway for AD-028, +outbox_relay for AD-138) */
+/** AD-017 Tier 2 additions — 14 types on top of Tier 1 (28 total; +websocket_gateway for AD-028, +outbox_relay for AD-138, +game_server for AD-165) */
 export const TIER_2_ADDITIONS = [
   {
     type: 'microservice',
@@ -85,6 +85,13 @@ export const TIER_2_ADDITIONS = [
     category: 'messaging',
     description: 'Lê o log ou a tabela de saída do banco e publica no broker os eventos gravados na mesma transação do pedido.',
     whenToUse: 'Gravar e publicar sem dual write',
+  },
+  {
+    type: 'game_server',
+    label: 'Game Server',
+    category: 'compute',
+    description: 'Servidor com estado que guarda cada partida na memória e a simula a N ticks por segundo.',
+    whenToUse: 'Partidas multijogador em tempo real',
   },
 ] as const satisfies readonly ComponentTypeMeta[];
 

@@ -1,4 +1,16 @@
-import { computeRpsPerReplica, DEFAULT_CLIENT_RTT_MS, DEFAULT_VCPU, profileOf, TRAFFIC_TIER_RPS, VCPU_SIZES } from '../simulation/component-profiles';
+import {
+  computeRpsPerReplica,
+  DEFAULT_CLIENT_RTT_MS,
+  DEFAULT_GAME_TICK_RATE,
+  DEFAULT_PLAYERS_PER_MATCH,
+  DEFAULT_VCPU,
+  GAME_TICK_RATES,
+  MAX_PLAYERS_PER_MATCH,
+  MIN_PLAYERS_PER_MATCH,
+  profileOf,
+  TRAFFIC_TIER_RPS,
+  VCPU_SIZES,
+} from '../simulation/component-profiles';
 import { MAX_CONFIG_RATE, MAX_INGRESS_RPS, MAX_REPLICAS } from '../simulation/traffic-scale';
 import { MAX_WORKER_CONCURRENCY } from '../simulation/node-capacity';
 import {
@@ -200,7 +212,7 @@ export const DEFAULT_OUTBOX_POLL_MS = 500;
 export const MIN_OUTBOX_POLL_MS = 50;
 export const MAX_OUTBOX_POLL_MS = 60_000;
 
-const LB_ALGORITHMS: readonly LbAlgorithm[] = ['round_robin', 'least_conn', 'ip_hash'];
+const LB_ALGORITHMS: readonly LbAlgorithm[] = ['round_robin', 'least_conn', 'ip_hash', 'session'];
 const MQ_DURABILITIES: readonly MqDurability[] = ['memory', 'disk'];
 const ACCESS_PATTERNS: readonly AccessPattern[] = ['read', 'write', 'read_write'];
 const DB_TOPOLOGY_ROLES: readonly DbTopologyRole[] = ['primary', 'replica', 'standalone'];
@@ -382,6 +394,9 @@ export function defaultConfigForType(type: ComponentType, workload: CacheWorkloa
   }
   if (type === 'outbox_relay') {
     return { kind: 'outbox', mode: 'log_tailing', pollIntervalMs: DEFAULT_OUTBOX_POLL_MS };
+  }
+  if (type === 'game_server') {
+    return { kind: 'game_server', tickRate: DEFAULT_GAME_TICK_RATE, playersPerMatch: DEFAULT_PLAYERS_PER_MATCH, vcpu: DEFAULT_VCPU };
   }
   return undefined;
 }
@@ -601,6 +616,19 @@ function normalizeConfig(node: ComponentNode, workload: CacheWorkload): Componen
       kind: 'outbox',
       mode: pick(raw.mode, OUTBOX_MODES, 'log_tailing'),
       pollIntervalMs: clamp(Math.round(Number.isFinite(poll) && poll > 0 ? poll : DEFAULT_OUTBOX_POLL_MS), MIN_OUTBOX_POLL_MS, MAX_OUTBOX_POLL_MS),
+    };
+  }
+
+  if (raw.kind === 'game_server') {
+    const tick = Number(raw.tickRate);
+    const players = Number(raw.playersPerMatch);
+    const typedVcpu = Number(raw.vcpu);
+    const wanted = Number.isFinite(typedVcpu) && typedVcpu > 0 ? typedVcpu : DEFAULT_VCPU;
+    return {
+      kind: 'game_server',
+      tickRate: GAME_TICK_RATES.includes(tick) ? tick : DEFAULT_GAME_TICK_RATE,
+      playersPerMatch: clamp(Math.round(Number.isFinite(players) ? players : DEFAULT_PLAYERS_PER_MATCH), MIN_PLAYERS_PER_MATCH, MAX_PLAYERS_PER_MATCH),
+      vcpu: VCPU_SIZES.find((size) => size >= wanted) ?? VCPU_SIZES[VCPU_SIZES.length - 1]!,
     };
   }
 

@@ -48,7 +48,7 @@ test.describe('runas', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/runas');
     await expect(page.locator('h1')).toHaveText('As runas do Grimório');
-    await expect(page.locator('.rn-card')).toHaveCount(27);
+    await expect(page.locator('.rn-card')).toHaveCount(28);
     await expect(page).toHaveTitle(/Runas do Grimório/);
     await shot(page, 'indice');
     await page.getByTestId('runes-search').fill('evento');
@@ -96,7 +96,7 @@ test.describe('runas', () => {
   test('o Grimório abre o índice das runas e o "?" da peça abre a ficha dela', async ({ page }) => {
     await openMission(page);
     await page.getByTestId('palette-runes').click();
-    await expect(page.getByTestId('rune-drawer').locator('.rn-card')).toHaveCount(27);
+    await expect(page.getByTestId('rune-drawer').locator('.rn-card')).toHaveCount(28);
     await page.keyboard.press('Escape');
     await page.getByTestId('palette-search').fill('rate limiter');
     const tile = page.locator('[data-palette-origin="search"][data-component-type="rate_limiter"]').first();

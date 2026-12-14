@@ -1,7 +1,9 @@
 import type { ConnectionEdge, ComponentNode, SimulationSettings } from '../schema/architecture-graph';
 import {
   CDN_EDGE_RTT_MS,
+  CLIENT_TIMEOUT_MS,
   DEFAULT_CLIENT_RTT_MS,
+  gameTickWaitMs,
   INTRA_DC_HOP_MS,
   MOBILE_RADIO_RTT_MS,
   NOSQL_REPLICATION_FACTOR,
@@ -19,7 +21,6 @@ import {
   type LatencyDistribution,
 } from './latency-distribution';
 import { serversOf } from './node-capacity';
-import { CLIENT_TIMEOUT_MS } from './component-profiles';
 import { meanWaitMs, nodeTimeDistribution, redundantAvailability } from './queueing';
 import {
   asideCache,
@@ -115,6 +116,7 @@ export function nodeServiceMs(node: ComponentNode, kind: OpKind): number {
   if (c?.kind === 'outbox' && c.mode === 'polling') {
     ms = Math.max(ms, c.pollIntervalMs / 2);
   }
+  if (c?.kind === 'game_server') ms = gameTickWaitMs(c.tickRate);
   return ms;
 }
 

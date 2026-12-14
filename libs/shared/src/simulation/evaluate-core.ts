@@ -20,6 +20,7 @@ import { profileOf, SECONDS_PER_MONTH } from './component-profiles';
 import { unitMonthlyCostUsd } from './node-cost';
 import { massOf, meanOf, mixture, percentileOf, type LatencyDistribution } from './latency-distribution';
 import { applyGatewayBreakers } from './circuit-breaker';
+import { sessionMisrouteErrors } from './game-server';
 import type { duplicateWrites } from './idempotency';
 import { attemptsPerRequest, createPathEvaluator, nodeOwnMeanMs, queueLagSecondsOf, RETRY_ATTEMPTS_TOLERANCE } from './request-paths';
 import { consumerParallelism, forwardEdges, propagate, roleOf, waitsAtLimit, shedsExcessPerKey, type FlowContext, type FlowResult, type NodeFlow } from './traffic-flow';
@@ -171,12 +172,23 @@ function reasonFor(ctx: FlowContext, node: ComponentNode, level: PressureLevel, 
   if (node.type === 'serverless' && !legacy) {
     return { code: 'serverless-concurrency', pct: Math.round(flow.utilization * 100) };
   }
+  // AD-165: what runs out on a game server is CPU per tick, not requests
+  if (node.type === 'game_server') {
+    return { code: 'game-tick-cpu', pct: Math.round(flow.utilization * 100) };
+  }
   const reps = node.replicas ?? 1;
   if (reps <= 2 && flow.utilization >= 0.7) {
     return level === 'hot' ? { code: 'few-replicas-over', pct: Math.round(flow.utilization * 100) } : { code: 'few-replicas-high' };
   }
   if (level === 'hot') return { code: 'over-capacity', pct: Math.round(flow.utilization * 100) };
   return { code: 'near-capacity' };
+}
+
+/** Two independent ways an input fails on one node: 1 − (1 − a)(1 − b). */
+function withMisroutes(chaos: Record<string, number>, misroutes: Record<string, number>): Record<string, number> {
+  const out = { ...chaos };
+  for (const [id, share] of Object.entries(misroutes)) out[id] = 1 - (1 - (out[id] ?? 0)) * (1 - share);
+  return out;
 }
 
 function applyChaosToGraph(graph: ArchitectureGraph, effects: ChaosEffects): ArchitectureGraph {
@@ -406,6 +418,7 @@ export function evaluateSimulationWith(graph: ArchitectureGraph, chaos: ChaosCon
     legacyServerless: sim.engineRules === 'v3',
   };
   const noFailover = blindLoadBalancerTargets(normalized);
+  const nodeErrors = withMisroutes(effects?.errorRateByNode ?? {}, sessionMisrouteErrors(normalized));
   const inputsFor = (flow: FlowResult, attempts: Record<string, number>) => ({
     ctx: flow.ctx,
     flows: flow.flows,
@@ -413,7 +426,7 @@ export function evaluateSimulationWith(graph: ArchitectureGraph, chaos: ChaosCon
     failoverEnabled: true,
     noFailover,
     serviceMultiplier: effects?.serviceMultiplierByNode ?? {},
-    errorRate: effects?.errorRateByNode ?? {},
+    errorRate: nodeErrors,
     writeErrorRate: effects?.writeErrorRateByNode ?? {},
     extraRttMs: effects?.extraRttMs ?? 0,
     hopLossRate: effects?.hopLossRate ?? 0,

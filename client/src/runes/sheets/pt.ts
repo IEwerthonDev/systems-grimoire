@@ -568,6 +568,35 @@ export const SHEETS_PT: RuneSheets = {
       { term: 'Dual write', def: 'Gravar no banco e publicar na fila em dois passos separados, sem transação comum.' },
     ],
   },
+  game_server: {
+    what: 'Um servidor com estado: guarda cada partida na memória e a simula várias vezes por segundo (os ticks), mandando o resultado pra todos os jogadores dela.',
+    problem: 'Num jogo de tiro com 10 pessoas por partida, quem decide se o tiro acertou tem que ser um só, senão cada celular vê uma coisa. Esse juiz é o servidor da partida: ele recebe as entradas de todos, avança o mundo a cada tick e devolve o estado. Como a partida mora na memória dele, todos os jogadores dela precisam falar com aquela mesma máquina até o fim.',
+    how: [
+      'O jogador pede uma partida; o matchmaker junta gente parecida e reserva um lugar num servidor que tem folga.',
+      'O matchmaker devolve o endereço desse servidor (ou o Load Balancer roteia pela sessão da partida), e todas as entradas daquela partida vão pra ele.',
+      'A cada tick o servidor aplica as entradas, simula física e acertos e manda o estado novo pros jogadores; mais ticks por segundo é resposta mais rápida e mais CPU.',
+      'No fim da partida ele grava o resultado num banco e libera o lugar pra uma partida nova.',
+    ],
+    diagram: { cols: [['Jogadores'], ['Matchmaker'], ['Game Server'], ['Banco']], hi: 'Game Server', caption: 'O matchmaker põe cada partida num servidor; todas as entradas dela vão pra ele, que grava o resultado no fim.' },
+    when: ['Partidas em tempo real com várias pessoas: tiro, corrida, luta, esporte, batalha.', 'Quando o servidor precisa ser a autoridade (contra trapaça e pra todos verem o mesmo mundo).'],
+    whenNot: ['Jogo por turnos ou assíncrono (xadrez por correspondência, ranking): uma API sem estado com banco resolve e escala muito mais fácil.', 'Pra guardar dados que precisam sobreviver: o que fica na memória do servidor some quando ele cai. Progresso, inventário e resultado vão pro banco.'],
+    cost: '{monthly} por réplica por mês no jogo ({defaultVcpu} vCPUs a {vcpuUsd} cada). O custo cresce com jogadores × ticks por segundo, não com requisições.',
+    mistake: 'Pôr um balanceador comum (round robin) na frente de várias réplicas. As entradas de uma partida se espalham por servidores que nunca ouviram falar dela, e a maioria falha. IP hash também não salva: prende o jogador, não a partida.',
+    example: 'Um jogo de futebol online: o matchmaker junta 10 pessoas, reserva uma vaga num servidor e devolve o endereço; os 10 celulares mandam comandos pra ele a {gameInputs} por segundo e o servidor roda o jogo a {gameTick} ticks por segundo até o apito final.',
+    game: [
+      'Cada jogador custa {gameCpuMs} de CPU por tick e uma partida nunca se divide entre duas máquinas: com {defaultVcpu} vCPUs a {gameTick} ticks/s e {gamePlayersPerMatch} jogadores por partida cabem {gameMatches4} partidas ({gamePlayers4} jogadores) por réplica; a 128 ticks/s, só {gamePlayers128}. Os jogadores vêm de Usuários simultâneos ou das entradas ({gameInputs} por segundo cada). Acima disso, o motivo é a CPU do tick.',
+      'A entrada espera o próximo tick: {gameWait30} a {gameTick} ticks/s, {gameWait128} a 128. Load Balancer sem o algoritmo Por sessão (ou um proxy comum) na frente de N réplicas manda 1 − 1/N das entradas pro servidor errado: achado de afinidade e essas entradas falham. Cliente direto no servidor que o matchmaker deu também funciona.',
+      'Instância que cai leva as partidas dela, mesmo com health check: 1 de 4 réplicas são 25 % dos jogadores fora. Escalar não move partida em andamento: as réplicas novas só recebem partidas novas, e as cheias esfriam conforme as partidas acabam (~{gameMatchMinutes} cada). Com 1 réplica é SPOF. Só aparece no Laboratório.',
+    ],
+    versus: [
+      { title: 'Game Server ou App Server?', body: 'O App Server não guarda nada entre requisições: qualquer réplica atende qualquer pedido e escalar é só somar máquinas. O Game Server guarda a partida na memória: cada partida tem dono, o roteamento precisa saber quem é o dono e perder a máquina perde a partida.' },
+      { title: 'Game Server ou WebSocket Gateway?', body: 'Os dois seguram conexões abertas. O gateway só repassa mensagens e qualquer instância serve; o servidor de jogo calcula o mundo a cada tick, e o limite dele é CPU por tick, não conexões.' },
+    ],
+    terms: [
+      { term: 'Tick', def: 'Um passo da simulação: o servidor lê as entradas, avança o mundo e manda o estado. 30 ticks por segundo = um passo a cada 33 ms.' },
+      { term: 'Matchmaker', def: 'O serviço que junta jogadores numa partida e escolhe em qual servidor ela vai rodar.' },
+    ],
+  },
   notification: {
     what: 'O serviço que manda push, e-mail ou SMS pro usuário, conversando com os provedores de cada canal.',
     problem: 'Mandar e-mail de dentro do checkout deixa o pedido refém do provedor de e-mail. Se o provedor está lento, o checkout fica lento. E se o mesmo evento chegar duas vezes, o cliente recebe dois SMS cobrados.',

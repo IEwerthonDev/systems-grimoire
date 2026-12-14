@@ -57,6 +57,7 @@ const FINDING_RUNE: Partial<Record<FindingCode, ComponentType>> = {
   CACHE_OFF_PATH: 'cache_redis',
   MISSING_MQ: 'message_queue',
   DUAL_WRITE: 'outbox_relay',
+  GAME_SESSION_MISROUTE: 'load_balancer',
   NO_LB: 'load_balancer',
   HOT_PARTITION: 'sql_db',
 };

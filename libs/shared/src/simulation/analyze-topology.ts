@@ -13,6 +13,7 @@ import { evaluateSimulation } from './evaluate-simulation';
 import { buildFlowContext, forwardEdges, hasOtherWriteOut, roleOf } from './traffic-flow';
 import { runeAvailableIn } from '../missions/rune-unlocks';
 import { duplicateWritesMatterIn } from './idempotency';
+import { sessionMisroutes } from './game-server';
 
 const CRITICAL_SPOF_TYPES: ReadonlySet<ComponentType> = new Set([
   'sql_db',
@@ -26,7 +27,7 @@ const CRITICAL_SPOF_TYPES: ReadonlySet<ComponentType> = new Set([
  * Pieces you run yourself (one instance down ~3.6 h a month) that the engine already counts as a lone copy: one
  * replica of them takes the path down just like a lone app server (AD-154). Ruleset v3 of the Ultimato keeps the old list.
  */
-const SELF_RUN_SPOF_TYPES: ReadonlySet<ComponentType> = new Set(['microservice', 'auth_service', 'websocket_gateway', 'reverse_proxy']);
+const SELF_RUN_SPOF_TYPES: ReadonlySet<ComponentType> = new Set(['microservice', 'auth_service', 'websocket_gateway', 'reverse_proxy', 'game_server']);
 /**
  * Managed pieces the provider already runs over several zones (99.99 % in the engine, replicas add nothing): one unit
  * in the drawing is not a single point of failure (AD-158). Ruleset v3 still flags the load balancer.
@@ -266,6 +267,23 @@ const MESSAGING_QUEUES: ReadonlySet<ComponentType> = new Set(['message_queue', '
  * steps. When one of them fails the event is lost or published for an order that never existed. A relay
  * that reads the database (outbox / CDC) is the fix, so a service that only writes the database is fine.
  */
+/** AD-165: a distributor that spreads a game server's inputs without knowing the match sends most of them to the wrong replica. */
+function analyzeSessionMisroutes(graph: ArchitectureGraph): ArchitectureFinding[] {
+  const byId = new Map(graph.nodes.map((n) => [n.id, n]));
+  return sessionMisroutes(graph).map((m) => {
+    const server = byId.get(m.gameServerId)!;
+    const front = m.distributorIds.map((id) => nameOf(byId.get(id)!)).join(', ');
+    const pct = Math.round(m.share * 100);
+    return finding(
+      'GAME_SESSION_MISROUTE',
+      'major',
+      [...m.distributorIds, server.id],
+      `${front} espalha as entradas de ${nameOf(server)} sem saber a partida: com ${server.replicas} réplicas, ${pct}\u00a0% caem num servidor que não tem a partida e falham.`,
+      `${front} spreads the inputs of ${nameOf(server)} without knowing the match: with ${server.replicas} replicas, ${pct}% land on a server that does not hold the match and fail.`,
+    );
+  });
+}
+
 export function analyzeDualWrites(graph: ArchitectureGraph, evaluation: SimulationEvaluation): ArchitectureFinding[] {
   if (graph.nodes.some((n) => !profileOf(n.type))) return [];
   const ctx = buildFlowContext(graph);
@@ -643,6 +661,7 @@ export function analyzeTopology(
   if (runeAvailableIn('outbox_relay', options.problemId)) findings.push(...analyzeDualWrites(normalized, evalResult));
   // AD-142: duplicates only where the problem asks for exactly-once writes, and in the Laboratório.
   if (duplicateWritesMatterIn(options.problemId)) findings.push(...analyzeDuplicateWrites(normalized, evalResult));
+  findings.push(...analyzeSessionMisroutes(normalized));
   findings.push(...analyzeQueueLag(normalized, evalResult));
   findings.push(...analyzeSyncThroughQueue(normalized, evalResult));
   findings.push(...analyzePaths(normalized));

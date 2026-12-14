@@ -25,7 +25,8 @@ export type ComponentType =
   | 'notification'
   | 'serverless'
   | 'websocket_gateway'
-  | 'outbox_relay';
+  | 'outbox_relay'
+  | 'game_server';
 
 export type ComponentCategory =
   | 'client'

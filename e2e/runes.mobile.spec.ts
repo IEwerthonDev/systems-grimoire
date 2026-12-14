@@ -9,7 +9,7 @@ const hscroll = (page: Page) => page.evaluate(() => document.scrollingElement!.s
 
 test('índice e fichas cabem na tela, sem rolagem lateral', async ({ page }) => {
   await page.goto('/runas');
-  await expect(page.locator('.rn-card')).toHaveCount(27);
+  await expect(page.locator('.rn-card')).toHaveCount(28);
   expect(await hscroll(page)).toBe(false);
   await shot(page, 'indice');
   for (const id of ['waf', 'pub_sub', 'cache_redis', 'websocket_gateway']) {

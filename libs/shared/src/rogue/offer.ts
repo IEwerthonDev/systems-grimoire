@@ -1,4 +1,5 @@
 import type { ArchitectureFinding, ArchitectureGraph } from '../schema/architecture-graph';
+import { LAB_ONLY_RUNES } from '../missions/rune-unlocks';
 import type { ComponentType } from '../schema/component-types';
 import { analyzeTopology } from '../simulation/analyze-topology';
 import { COMPONENT_PROFILES } from '../simulation/component-profiles';
@@ -100,7 +101,8 @@ const FINDING_FAMILIES: Partial<Record<ArchitectureFinding['code'], CurseFamily[
 };
 
 /** Every component type a Runa may unlock, in a stable order (observability sinks are left out). */
-export const RUNE_TYPES: readonly ComponentType[] = (Object.keys(COMPONENT_PROFILES) as ComponentType[]).filter((t) => COMPONENT_PROFILES[t].role !== 'sink');
+/** Ruleset `v3` (AD-083): Laboratório-only runes (AD-165) are never a reward, so the run draws the same cards. */
+export const RUNE_TYPES: readonly ComponentType[] = (Object.keys(COMPONENT_PROFILES) as ComponentType[]).filter((t) => COMPONENT_PROFILES[t].role !== 'sink' && !LAB_ONLY_RUNES.includes(t));
 
 function band(round: number): 0 | 1 | 2 {
   return round <= 3 ? 0 : round <= 6 ? 1 : 2;
