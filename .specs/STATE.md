@@ -7,7 +7,8 @@
 - `main` com a AD-172 (14/12/2026): limpeza visual do inventário de poluição (AD-170), cartão compacto na horda (AD-171) e sons temáticos sintetizados com volume nas Configurações (AD-172). Antes, AD-169: juiz e mentor de IA sem marca real (AD-166), desequilíbrio do Game Server ao escalar no canvas, nota ao clicar numa peça, prévia do link com desenho pequeno maior. Antes, AD-165: runa Game Server só no Laboratório (servidor com estado: tick, partida presa a uma réplica, LB Por sessão, queda leva as partidas), motivo da sala de espera ensina que espera acima de 30 s vira falha, textos sem marca real (lista única em `libs/shared/src/i18n/real-brands.ts`).
 - Orçamento da landing: entrada 14,4 KB de 35 KB gzip desde a AD-160 (o motor do palco é import dinâmico).
 - AD-173 a AD-175 (14/12/2026): importar YAML de compose ou manifestos no Laboratório (parser próprio, chunk sob demanda) e vídeo vertical 9:16 do desenho para postar.
-- Última decisão: AD-175. Próxima: AD-176.
+- AD-176 a AD-179 (14/12/2026): entrevistador ao vivo (perguntas do motor no momento certo, nota de comunicação por regras ou IA ±15, resposta falada) e duelo assíncrono por link (placar recalculado no servidor, `/duelo/<slug>`).
+- Última decisão: AD-179. Próxima: AD-180.
 
 Resumo das ADs 146 a 175 (texto completo e testes no [ADS.md](ADS.md)):
 - AD-146 — Rate Limiter global com `overflow: 'wait'` é sala de espera: aceita tudo, deixa passar o limite, o resto espera em fila (sem 429).
@@ -40,6 +41,10 @@ Resumo das ADs 146 a 175 (texto completo e testes no [ADS.md](ADS.md)):
 - AD-173 — Importar YAML (compose ou manifestos) no Laboratório: imagem → porta → nome viram runas, réplicas e HPA (máximo), setas de dependência e de hosts no ambiente; sem marca na tela; desconhecida vira App Server com aviso.
 - AD-174 — Parser YAML próprio (subconjunto de compose/manifestos), sem dependência, no chunk do import.
 - AD-175 — Vídeo vertical 1080×1920, 12 s (arquitetura, horda, resultado, URL), MediaRecorder sob demanda; MP4 só com H.264, senão WebM.
+- AD-176 — Entrevistador ao vivo: perguntas do desenho e do motor (nunca da IA) no momento certo, nota da resposta por regras (IA move ±15), comunicação ao lado da nota técnica, nunca dentro.
+- AD-177 — Resposta falada pela Web Speech API onde existe, texto onde não; `microphone=(self)`.
+- AD-178 — Duelo assíncrono só nas missões; o servidor recalcula nota, selo, estrelas, custo e p99 do grafo; desenho do desafiante só para quem responde.
+- AD-179 — `/duelo/<slug>` com prévia de texto (nota a bater) e imagem geral, sem as runas do desafiante.
 
 Decisões ativas (restrições): [ADS.md](ADS.md).
 Histórico completo até a AD-127 (texto original de cada AD, handoffs, roadmap): [history/STATE-ate-AD-127.md](history/STATE-ate-AD-127.md).
