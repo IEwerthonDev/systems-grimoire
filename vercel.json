@@ -50,6 +50,10 @@
       "destination": "/api/share?view=image&slug=:slug"
     },
     {
+      "source": "/duelo/:slug",
+      "destination": "/api/share?view=duel-page&duel=:slug"
+    },
+    {
       "source": "/d/:slug",
       "destination": "/api/share?view=page&slug=:slug"
     },

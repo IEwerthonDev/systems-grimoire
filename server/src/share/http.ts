@@ -1,10 +1,26 @@
 import { randomBytes } from 'node:crypto';
-import { computeShareStats, computeShareVerdict, isShareSlug, makeShareSlug, parseSharePublish, type SharedDesign, type ShareVerdict } from '@sdq/shared';
+import {
+  computeDuelScore,
+  computeShareStats,
+  computeShareVerdict,
+  DUEL_BOARD_TOP,
+  DUEL_MAX_RESPONSES,
+  duelWinner,
+  isShareSlug,
+  makeShareSlug,
+  parseDuelBody,
+  parseSharePublish,
+  rankDuelEntries,
+  type DuelEntry,
+  type SharedDesign,
+  type ShareVerdict,
+  type StoredDuel,
+} from '@sdq/shared';
 import { logRouteError } from '../observability/route-error-log';
 import { layoutShareCard } from './card-layout';
 import { renderCardPng, type CardAssets } from './card-png';
 import { renderCardSvg } from './card-svg';
-import { pagePath, renderNotFoundPage, renderSharePage } from './page';
+import { duelPath, pagePath, renderDuelPage, renderNotFoundPage, renderSharePage } from './page';
 import { contentHash, type ShareStore, type StoredShare } from './store';
 
 /** O link é permanente: a CDN pode guardar a resposta de um slug que existe por um ano. */
@@ -108,6 +124,8 @@ function verdictOf(record: StoredShare): ShareVerdict | null {
 export async function handleShareRequest(req: ShareRequest, deps: ShareDeps): Promise<ShareHttpResponse> {
   const method = (req.method ?? 'GET').toUpperCase();
   const origin = publicOrigin(req.headers, deps.env);
+  const duel = first(req.query.duel);
+  if (duel !== undefined) return handleDuelRequest(method, duel, req, deps, origin);
   if (method === 'POST') {
     const parsed = parseSharePublish(req.body);
     if (!parsed.ok) return json(400, { error: 'Invalid request', message: parsed.error });
@@ -143,4 +161,76 @@ export async function handleShareRequest(req: ShareRequest, deps: ShareDeps): Pr
   if (!record || !design) return json(404, { error: 'Not found', message: 'No design with this slug' });
   const verdict = verdictOf(record);
   return json(200, { slug, design, stats: computeShareStats(design.graph), ...(verdict ? { verdict } : {}), url: `${origin}${pagePath(slug!)}` }, { 'Cache-Control': IMMUTABLE });
+}
+
+const NO_STORE = { 'Cache-Control': 'no-store' };
+
+async function createDuel(store: ShareStore, duel: StoredDuel, randomByte: () => number): Promise<string> {
+  for (let attempt = 0; attempt < SLUG_ATTEMPTS; attempt += 1) {
+    const slug = makeShareSlug(randomByte);
+    if (await store.createDuel(slug, duel)) return slug;
+  }
+  throw new Error('duel slug collision');
+}
+
+/**
+ * Duelo assíncrono (AD-178/AD-179), na mesma função do link: `POST ?duel=new` cria (o grafo do desafiante fica guardado
+ * e só volta para quem responde), `POST ?duel=<slug>` responde, `GET ?duel=<slug>` é o placar sem desenhos e
+ * `?view=duel-page` o HTML de `/duelo/<slug>`. A nota é sempre recalculada aqui pelo motor; número do cliente não entra.
+ */
+async function handleDuelRequest(method: string, duel: string, req: ShareRequest, deps: ShareDeps, origin: string): Promise<ShareHttpResponse> {
+  try {
+    if (method === 'POST' && duel === 'new') {
+      const parsed = parseDuelBody(req.body);
+      if (!parsed.ok) return json(400, { error: 'Invalid request', message: parsed.error }, NO_STORE);
+      const now = new Date();
+      const score = computeDuelScore(parsed.problemId, parsed.graph, now)!;
+      const challenger: DuelEntry = { ...score, name: parsed.name, at: now.toISOString() };
+      const slug = await createDuel(deps.store, { v: 1, problemId: parsed.problemId, lang: parsed.lang, challenger, graph: parsed.graph }, deps.randomByte ?? defaultRandomByte());
+      return json(201, { slug, url: `${origin}${duelPath(slug)}`, problemId: parsed.problemId, challenger }, NO_STORE);
+    }
+    if (!isShareSlug(duel)) return json(404, { error: 'Not found', message: 'No duel with this slug' }, NO_STORE);
+    const stored = await deps.store.getDuel(duel);
+    if (first(req.query.view) === 'duel-page') {
+      if (!stored) return { status: 404, kind: 'html', headers: { 'Content-Type': 'text/html; charset=utf-8' }, body: renderNotFoundPage(langOf(req.headers)) };
+      return { status: 200, kind: 'html', headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': IMMUTABLE }, body: renderDuelPage(stored, duel, origin) };
+    }
+    if (!stored) return json(404, { error: 'Not found', message: 'No duel with this slug' }, NO_STORE);
+    if (method === 'POST') {
+      const parsed = parseDuelBody(req.body);
+      if (!parsed.ok) return json(400, { error: 'Invalid request', message: parsed.error }, NO_STORE);
+      if (parsed.problemId !== stored.problemId) return json(400, { error: 'Invalid request', message: 'duel is for another mission' }, NO_STORE);
+      const before = await deps.store.duelResponses(duel);
+      if (before.length >= DUEL_MAX_RESPONSES) return json(409, { error: 'Duel full', message: `This duel already has ${DUEL_MAX_RESPONSES} answers` }, NO_STORE);
+      const now = new Date();
+      const you: DuelEntry = { ...computeDuelScore(stored.problemId, parsed.graph, now)!, name: parsed.name, at: now.toISOString() };
+      const count = await deps.store.addDuelResponse(duel, you);
+      const ranked = rankDuelEntries([...before, you]);
+      return json(
+        201,
+        {
+          slug: duel,
+          problemId: stored.problemId,
+          challenger: stored.challenger,
+          challengerGraph: stored.graph,
+          you,
+          winner: duelWinner(stored.challenger, you),
+          place: ranked.indexOf(you) + 1,
+          responses: count,
+          board: ranked.slice(0, DUEL_BOARD_TOP),
+          url: `${origin}${duelPath(duel)}`,
+        },
+        NO_STORE,
+      );
+    }
+    const responses = await deps.store.duelResponses(duel);
+    return json(
+      200,
+      { slug: duel, problemId: stored.problemId, lang: stored.lang, challenger: stored.challenger, board: rankDuelEntries(responses).slice(0, DUEL_BOARD_TOP), responses: responses.length, url: `${origin}${duelPath(duel)}` },
+      NO_STORE,
+    );
+  } catch (err) {
+    logRouteError(`${method} /api/share (duel)`, err);
+    return json(503, { error: 'Service unavailable', message: 'Share store unavailable' }, NO_STORE);
+  }
 }

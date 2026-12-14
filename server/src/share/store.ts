@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createClient } from '@vercel/kv';
-import { parseSharePublish, parseShareVerdict, type SharedDesign, type ShareVerdict } from '@sdq/shared';
+import { parseDuelEntry, parseSharePublish, parseShareVerdict, parseStoredDuel, type DuelEntry, type SharedDesign, type ShareVerdict, type StoredDuel } from '@sdq/shared';
 
 /** O que o KV guarda por slug: o desenho e, desde a AD-135, o veredito calculado ao publicar. */
 export interface StoredShare {
@@ -25,10 +25,30 @@ export interface ShareStore {
   create(slug: string, record: StoredShare): Promise<boolean>;
   slugForContent(hash: string): Promise<string | null>;
   rememberContent(hash: string, slug: string): Promise<void>;
+  /** Duelo (AD-178): o desafiante grava só se o slug é novo; as respostas entram numa lista à parte. */
+  getDuel(slug: string): Promise<StoredDuel | null>;
+  createDuel(slug: string, duel: StoredDuel): Promise<boolean>;
+  /** Acrescenta a resposta e devolve quantas o duelo tem. */
+  addDuelResponse(slug: string, entry: DuelEntry): Promise<number>;
+  duelResponses(slug: string): Promise<DuelEntry[]>;
 }
 
 export const SHARE_KEY = (slug: string): string => `share:d:${slug}`;
 export const SHARE_CONTENT_KEY = (hash: string): string => `share:h:${hash}`;
+export const DUEL_KEY = (slug: string): string => `share:duel:${slug}`;
+export const DUEL_RESPONSES_KEY = (slug: string): string => `share:duel:${slug}:r`;
+
+function readEntries(raw: unknown): DuelEntry[] {
+  return Array.isArray(raw) ? raw.map((e) => parseDuelEntry(typeof e === 'string' ? safeJson(e) : e)).filter((e): e is DuelEntry => e !== null) : [];
+}
+
+function safeJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
 
 /** Impressão digital do desenho: o mesmo desenho publicado de novo devolve o mesmo slug. */
 export function contentHash(design: SharedDesign): string {
@@ -62,12 +82,38 @@ export class InMemoryShareStore implements ShareStore {
   async rememberContent(hash: string, slug: string): Promise<void> {
     this.contents.set(hash, slug);
   }
+
+  readonly duels = new Map<string, unknown>();
+  readonly responses = new Map<string, unknown[]>();
+
+  async getDuel(slug: string): Promise<StoredDuel | null> {
+    return parseStoredDuel(this.duels.get(slug));
+  }
+
+  async createDuel(slug: string, duel: StoredDuel): Promise<boolean> {
+    if (this.duels.has(slug)) return false;
+    this.duels.set(slug, structuredClone(duel));
+    return true;
+  }
+
+  async addDuelResponse(slug: string, entry: DuelEntry): Promise<number> {
+    const list = this.responses.get(slug) ?? [];
+    list.push(structuredClone(entry));
+    this.responses.set(slug, list);
+    return list.length;
+  }
+
+  async duelResponses(slug: string): Promise<DuelEntry[]> {
+    return readEntries(this.responses.get(slug) ?? []);
+  }
 }
 
 /** Os comandos do KV que o compartilhamento usa (1 comando do Upstash cada). */
 export interface ShareKvClient {
   get<T>(key: string): Promise<T | null>;
   set(key: string, value: unknown, opts?: { nx?: boolean }): Promise<unknown>;
+  rpush(key: string, ...values: unknown[]): Promise<number>;
+  lrange<T>(key: string, start: number, stop: number): Promise<T[]>;
 }
 
 export class KvShareStore implements ShareStore {
@@ -89,6 +135,22 @@ export class KvShareStore implements ShareStore {
 
   async rememberContent(hash: string, slug: string): Promise<void> {
     await this.kv.set(SHARE_CONTENT_KEY(hash), slug);
+  }
+
+  async getDuel(slug: string): Promise<StoredDuel | null> {
+    return parseStoredDuel(await this.kv.get<unknown>(DUEL_KEY(slug)));
+  }
+
+  async createDuel(slug: string, duel: StoredDuel): Promise<boolean> {
+    return (await this.kv.set(DUEL_KEY(slug), duel, { nx: true })) != null;
+  }
+
+  async addDuelResponse(slug: string, entry: DuelEntry): Promise<number> {
+    return this.kv.rpush(DUEL_RESPONSES_KEY(slug), entry);
+  }
+
+  async duelResponses(slug: string): Promise<DuelEntry[]> {
+    return readEntries(await this.kv.lrange<unknown>(DUEL_RESPONSES_KEY(slug), 0, -1));
   }
 }
 

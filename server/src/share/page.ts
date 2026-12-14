@@ -1,5 +1,5 @@
-import type { SharedDesign } from '@sdq/shared';
-import { shareDescription, shareTitle } from './card-layout';
+import type { SharedDesign, StoredDuel } from '@sdq/shared';
+import { missionTitle, shareDescription, shareTitle } from './card-layout';
 import { escapeXml } from './card-svg';
 
 export const SHARE_OPEN_SCRIPT = '/share-open.js';
@@ -7,6 +7,15 @@ export const SHARE_OPEN_SCRIPT = '/share-open.js';
 /** Onde o app abre o desenho em modo só-leitura. */
 export function readOnlyPath(slug: string): string {
   return `/play?d=${encodeURIComponent(slug)}`;
+}
+
+export function duelPath(slug: string): string {
+  return `/duelo/${encodeURIComponent(slug)}`;
+}
+
+/** Onde o app abre o duelo para o segundo jogador. */
+export function duelPlayPath(slug: string): string {
+  return `/play?duel=${encodeURIComponent(slug)}`;
 }
 
 export function pagePath(slug: string): string {
@@ -100,6 +109,60 @@ export function renderNotFoundPage(lang: 'pt-BR' | 'en'): string {
     '</head>',
     '<body>',
     `<main><h1>${copy.title}</h1><p>${copy.body}</p><a href="/play">${copy.cta}</a></main>`,
+    '</body>',
+    '</html>',
+  ].join('\n');
+}
+
+/**
+ * HTML de `/duelo/<slug>` (AD-179): metas com a nota de quem desafiou e a imagem geral do jogo (a prévia não desenha
+ * as runas do desafiante: seria entregar a resposta), e o mesmo `/share-open.js` leva o navegador a `/play?duel=<slug>`.
+ */
+export function renderDuelPage(duel: StoredDuel, slug: string, origin: string): string {
+  const lang = duel.lang;
+  const en = lang === 'en';
+  const mission = missionTitle(duel.problemId, lang);
+  const who = duel.challenger.name || (en ? 'Someone' : 'Alguém');
+  const c = duel.challenger;
+  const nf = new Intl.NumberFormat(en ? 'en-US' : 'pt-BR');
+  const title = en ? `Duel: ${mission} · Systems Grimoire` : `Duelo: ${mission} · Systems Grimoire`;
+  const description = en
+    ? `${who} scored ${c.score}/100 on ${mission} (US$ ${nf.format(c.costUsd)}/month, p99 ${nf.format(c.p99Ms)} ms, ${c.stars}/${c.starsTotal} stars). Can you design it better?`
+    : `${who} fez ${c.score}/100 na ${mission} (US$ ${nf.format(c.costUsd)}/mês, p99 ${nf.format(c.p99Ms)} ms, ${c.stars}/${c.starsTotal} estrelas). Você desenha melhor?`;
+  const url = `${origin}${duelPath(slug)}`;
+  const image = `${origin}/${en ? 'og-image-en.png' : 'og-image.png'}`;
+  const open = duelPlayPath(slug);
+  const cta = en ? 'Accept the duel' : 'Aceitar o duelo';
+  const metas: Array<[string, string, string]> = [
+    ['name', 'description', description],
+    ['property', 'og:type', 'website'],
+    ['property', 'og:site_name', 'Systems Grimoire'],
+    ['property', 'og:title', title],
+    ['property', 'og:description', description],
+    ['property', 'og:url', url],
+    ['property', 'og:image', image],
+    ['property', 'og:locale', en ? 'en_US' : 'pt_BR'],
+    ['name', 'twitter:card', 'summary_large_image'],
+    ['name', 'twitter:title', title],
+    ['name', 'twitter:description', description],
+    ['name', 'twitter:image', image],
+    ['name', 'robots', 'noindex'],
+    ['name', 'sg-open', open],
+  ];
+  return [
+    '<!DOCTYPE html>',
+    `<html lang="${lang}">`,
+    '<head>',
+    '<meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    `<title>${esc(title)}</title>`,
+    `<link rel="canonical" href="${esc(url)}">`,
+    ...metas.map(([attr, key, value]) => `<meta ${attr}="${key}" content="${esc(value)}">`),
+    `<style>${PAGE_STYLE}</style>`,
+    `<script src="${SHARE_OPEN_SCRIPT}"></script>`,
+    '</head>',
+    '<body>',
+    `<main><h1>${esc(en ? `Duel: ${mission}` : `Duelo: ${mission}`)}</h1><p>${esc(description)}</p><a href="${esc(open)}">${cta}</a></main>`,
     '</body>',
     '</html>',
   ].join('\n');

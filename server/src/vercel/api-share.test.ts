@@ -208,6 +208,15 @@ describe('KvShareStore', () => {
         data.set(key, value);
         return 'OK';
       },
+      async rpush(key, ...values) {
+        const list = (data.get(key) as unknown[] | undefined) ?? [];
+        list.push(...values);
+        data.set(key, list);
+        return list.length;
+      },
+      async lrange<T>(key: string) {
+        return ((data.get(key) as T[] | undefined) ?? []) as T[];
+      },
     };
     const store = new KvShareStore(kv);
     const d = { v: 1 as const, problemId: 'url-shortener', graph: { nodes: [], edges: [] } };
