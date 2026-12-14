@@ -79,6 +79,8 @@ export interface CapacityReadout {
   missionOk?: boolean | null;
   /** AD-161: a waiting room accepts up to maxRps but lets only `passRps` through; the rest waits in line. */
   waitingRoom?: WaitingRoomPass | null;
+  /** The horde is on: the bottleneck card already says "Gargalo" with its why, so the line does not name it again. */
+  running?: boolean;
 }
 
 export interface CanvasLayout {
@@ -171,8 +173,9 @@ export function capacityText(readout: CapacityReadout, locale: string): { text: 
   if (readout.ceiling || !readout.bottleneck) {
     return { text: t('canvas.capacity.ceiling').replace('{rps}', rps), over: false };
   }
-  const base = t('canvas.capacity.ok').replace('{rps}', rps).replace('{node}', readout.bottleneck);
   const over = readout.currentRps > readout.maxRps;
+  if (over && readout.running) return { text: `${t('canvas.capacity.over')} ${t('canvas.capacity.holds').replace('{rps}', rps)}`, over };
+  const base = t('canvas.capacity.ok').replace('{rps}', rps).replace('{node}', readout.bottleneck);
   return { text: over ? `${t('canvas.capacity.over')} ${base}` : base, over };
 }
 

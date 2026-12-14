@@ -107,6 +107,8 @@ describe('canvas layout v2 (DESIGN §B.4)', () => {
     expect(hud.contains(readout)).toBe(true);
     expect(readout.getAttribute('aria-live')).toBe('polite');
     expect(readout.textContent).toBe('Acima da capacidade. Aguenta até 6.000 RPS; gargalo: App Server.');
+    layout.setCapacity({ maxRps: 6000, currentRps: 8000, bottleneck: 'App Server', running: true });
+    expect(readout.textContent).toBe('Acima da capacidade. Aguenta até 6.000 RPS.');
   });
 
   it('phone: the simulation stays in the dock at the thumb', () => {

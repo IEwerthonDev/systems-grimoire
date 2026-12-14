@@ -852,6 +852,7 @@ export function mountPhaseNavigation(
               missionRps,
               missionOk,
               waitingRoom: waitingRoomPass(headroom),
+              running: g.simulation?.running === true,
             }
           : { maxRps: null, currentRps: 0, bottleneck: null },
       );
