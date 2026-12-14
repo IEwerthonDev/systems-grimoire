@@ -2,6 +2,7 @@ import type { ArchitectureFinding } from '../schema/architecture-graph';
 import type { MentorAction, MentorInput } from '../schema/mentor';
 import { evaluateSimulation } from '../simulation/evaluate-simulation';
 import { componentDisplayName } from '../catalog/component-catalog';
+import { engineReasonText } from '../simulation/engine-reasons';
 
 const ACTION_GUIDE: Record<MentorAction, string> = {
   evaluate: 'Give a senior system-design review of the whole architecture.',
@@ -47,7 +48,7 @@ function simulationSummary(input: MentorInput, names: Map<string, string>) {
           utilizationPct: Math.round((sim.runtime[n.id]?.utilization ?? 0) * 100),
           droppedRps: sim.runtime[n.id]?.droppedRps ?? 0,
           queueLagSeconds: sim.runtime[n.id]?.queueLagSeconds ?? 0,
-          reason: sim.reasons[n.id] ? replaceIds(sim.reasons[n.id]!, names) : undefined,
+          reason: sim.reasonCodes[n.id] ? replaceIds(engineReasonText(sim.reasonCodes[n.id]!, input.locale ?? 'pt-BR'), names) : undefined,
         },
       ]),
     ),

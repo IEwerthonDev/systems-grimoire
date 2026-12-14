@@ -54,3 +54,24 @@ describe('mentor prompt with the contract (C6)', () => {
     expect(prompt).toContain('A cache floating off the request path.');
   });
 });
+
+describe('mentor prompt follows the game language', () => {
+  const hot: ArchitectureGraph = {
+    ...graph,
+    nodes: graph.nodes.map((n) => (n.id === 'node-4' ? { ...n, replicas: 1 } : n)),
+    simulation: { running: true, speed: 1, traffic: 1, rps: 200_000, readRatio: 80 },
+  };
+  const nodeReasons = (prompt: string): string[] => {
+    const sim = JSON.parse(prompt.split('Simulation (deterministic engine):\n')[1]!.split('\n')[0]!) as { nodes: Record<string, { reason?: string }> };
+    return Object.values(sim.nodes).flatMap((n) => (n.reason ? [n.reason] : []));
+  };
+
+  it('in English the per-component reasons of the simulation are in English, in Portuguese they are in Portuguese', () => {
+    const en = nodeReasons(buildMentorPrompt({ action: 'bottlenecks', graph: hot, locale: 'en' }, analyzeTopology(hot)));
+    const pt = nodeReasons(buildMentorPrompt({ action: 'bottlenecks', graph: hot, locale: 'pt-BR' }, analyzeTopology(hot)));
+    expect(en.length).toBeGreaterThan(0);
+    expect(en).toHaveLength(pt.length);
+    for (let i = 0; i < en.length; i += 1) expect(en[i]).not.toBe(pt[i]);
+    expect(en.join(' ')).not.toMatch(/\b(carga|réplicas|capacidade|perto|acima|deste|nó)\b/i);
+  });
+});
