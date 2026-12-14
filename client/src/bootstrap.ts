@@ -13,6 +13,7 @@ import { reopenMode } from './session/session-store';
 import { sharedPayloadToDesignSession } from './share/share-design';
 import { fetchSharedDesign, readSharedSlug } from './share/short-link';
 import { mountSharedView } from './share/shared-view';
+import { fetchDuel, readDuelSlug } from './duel/duel-api';
 import type { BlueprintCanvas } from './blueprint/blueprint-canvas';
 import { PLAY_PATH, SANDBOX_PATH } from './routing/routes';
 import { getLocale } from './i18n/locale';
@@ -260,6 +261,38 @@ function showSharedDesign(
   });
 }
 
+/**
+ * `/play?duel=<slug>` (AD-178): busca quem desafiou (sem o desenho dele) e abre a mesma missão do zero, na mesma carga.
+ * O envio vai pelo "Mais ações" → Enviar ao duelo; voltar ao Quadro tira o `?duel=` da URL.
+ */
+function showDuel(container: HTMLElement, blueprintHost: HTMLElement | null, preferences: UserPreferences, slug: string): void {
+  setCanvasInteractive(blueprintHost, false);
+  const loading = showAppNotice(container, t('duel.loading'), { testId: 'duel-loading', closeLabel: t('notice.close') });
+  void fetchDuel(slug).then((result) => {
+    loading.remove();
+    if (result.status !== 'ok' || !getProblem(result.duel.problemId) || isArchivedProblemId(result.duel.problemId)) {
+      syncPlayUrl(PLAY_PATH);
+      showLibrary(container, blueprintHost, preferences);
+      showAppNotice(container, t(result.status === 'error' ? 'shareLink.error' : 'duel.missing'), { testId: 'duel-missing', closeLabel: t('notice.close'), timeoutMs: 8000 });
+      return;
+    }
+    mountPhaseNavigation(container, {
+      canvas: blueprintHost,
+      problemId: result.duel.problemId,
+      mode: 'study',
+      quickStart: true,
+      duel: { slug, challenger: result.duel.challenger, board: result.duel.board, responses: result.duel.responses },
+      storage: optionsStorage,
+      onExitToLibrary: () => returnHome(container, blueprintHost, preferences),
+      onStartProblem: (id, nextMode) => restartWith(container, blueprintHost, preferences, id, nextMode),
+      onOpenSessions: (status) => {
+        clearAppUi(container, blueprintHost);
+        showSessionsDashboard(container, blueprintHost, preferences, status);
+      },
+    });
+  });
+}
+
 function restartWith(
   container: HTMLElement,
   blueprintHost: HTMLElement | null,
@@ -407,6 +440,17 @@ export function bootstrapApp(
   }
   if (sharedSlug) {
     showSharedDesign(container, blueprintHost, preferences, sharedSlug);
+    return;
+  }
+  const duelSlug = loc ? readDuelSlug(loc.search ?? '') : null;
+  if (duelSlug) {
+    if (duelSlug === 'invalid') {
+      syncPlayUrl(PLAY_PATH);
+      showLibrary(container, blueprintHost, preferences);
+      showAppNotice(container, t('duel.missing'), { testId: 'duel-missing', closeLabel: t('notice.close'), timeoutMs: 8000 });
+      return;
+    }
+    showDuel(container, blueprintHost, preferences, duelSlug);
     return;
   }
   const inspection = loc ? inspectShareHash(loc.hash) : { status: 'none' as const };

@@ -2,7 +2,7 @@ import { CURRENT_RULES_ID, dailySeed, getRuleset, isUtcDate, parseSeed, utcDay }
 import type { RogueStart } from './rogue-controller';
 
 export const ULTIMATO_PARAM = 'ultimato';
-const LINK_PARAMS = [ULTIMATO_PARAM, 'date', 'rules', 'r'];
+const LINK_PARAMS = [ULTIMATO_PARAM, 'date', 'rules', 'r', 'duel'];
 
 function validDate(date: string): boolean {
   try {

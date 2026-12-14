@@ -39,6 +39,7 @@ import {
   triggeredPitfalls,
   URL_SHORTENER_ID,
   verdictToSessionStatus,
+  interviewBand,
 } from '@sdq/shared';
 import type {
   ArchitectureFinding,
@@ -137,6 +138,8 @@ import { getComponentMeta, getComponentsByCategory, runeShownIn, type ComponentC
 import { componentDisplayName } from '@sdq/shared';
 import { t, tReplace } from '../i18n/t';
 import { wireShareButton } from '../share/share-button';
+import { mountInterviewerPanel, type InterviewerPanel } from '../interview/interviewer-panel';
+import { createDuelButton, createDuelSendButton, openDuelChallenge, openDuelSend, type DuelInvite } from '../duel/duel-actions';
 import { createImportButton, createVideoButton, openImportDialog, startVideoExport, type ImportButtonOptions, type VideoButtonOptions } from '../export/studio-actions';
 import { bindAbandonTracking, track } from '../analytics/track';
 import {
@@ -213,6 +216,8 @@ export interface MountPhaseNavigationOptions {
   guidedMode?: boolean;
   /** When set, hydrate this persisted session instead of creating a new one (PP-08). */
   designSession?: DesignSessionRecord;
+  /** Duelo aceito por link (`/play?duel=<slug>`, AD-178): o desafiante e o slug para enviar a resposta. */
+  duel?: DuelInvite;
   /** Local draft to resume at the phase where the player left. */
   draft?: SessionDraft;
   /** Exit session and return to problem library (home). */
@@ -1182,6 +1187,19 @@ export function mountPhaseNavigation(
       })
     : null;
 
+  /* AD-176: entrevistador ao vivo nas missões, no Laboratório e na Entrevista; fora do Ultimato */
+  const interviewer: InterviewerPanel | null = isRogue
+    ? null
+    : mountInterviewerPanel(shell, {
+        problemId,
+        getGraph,
+        onQuestion: () => {
+          const layout = canvasLayoutRef.current;
+          if (!layout) return;
+          if (layout.getSelectedTab() !== 'interviewer' || !layout.isPanelOpen()) layout.setBadge('interviewer', 1);
+        },
+      });
+
   liveMetricsPanel = mountLiveMetricsPanel(shell, {
     onOpen: () => closeOverlaysExcept('metrics'),
   });
@@ -1593,6 +1611,9 @@ export function mountPhaseNavigation(
     const p = mentorPanel;
     panelTabs.push({ id: 'mentor', labelKey: 'panel.mentor', root: p.root, open: () => p.open(), close: () => p.close() });
   }
+  if (interviewer) {
+    panelTabs.push({ id: 'interviewer', labelKey: 'panel.interviewer', root: interviewer.root, open: () => canvasLayoutRef.current?.setBadge('interviewer', 0) });
+  }
   let workloadRequested = false;
   if (workloadPanel) {
     const p = workloadPanel;
@@ -1759,7 +1780,19 @@ export function mountPhaseNavigation(
   /* AD-173: o import só no Laboratório (todas as runas abertas, nada valendo nota); AD-175: o vídeo onde houver desenho, fora do Ultimato */
   const importBtn = isSandbox && !isRogue ? createImportButton(importOptions) : null;
   const videoBtn = isRogue ? null : createVideoButton(videoOptions);
+  /* AD-178: duelo só nas missões (o Laboratório não tem nota nem carga fixa) */
+  const duelOptions = {
+    host: shell,
+    problemId,
+    getGraph,
+    getMissionTitle: () => localizeProblem(problem, getLocale()).title,
+    beforeOpen: () => canvasLayoutRef.current?.closeMenu(),
+  };
+  const duelInvite = !isSandbox && !isRogue && options.duel?.challenger ? options.duel : null;
+  const duelBtn = !isSandbox && !isRogue ? createDuelButton(duelOptions) : null;
+  const duelSendBtn = duelInvite ? createDuelSendButton({ ...duelOptions, invite: duelInvite }) : null;
   const labelStudio = (): void => {
+    for (const b of [duelBtn, duelSendBtn]) if (b?.dataset.labelKey) b.textContent = t(b.dataset.labelKey);
     if (importBtn) importBtn.textContent = t('infraImport.button');
     if (videoBtn && videoBtn.getAttribute('aria-busy') !== 'true') videoBtn.textContent = t('video.button');
   };
@@ -1795,6 +1828,10 @@ export function mountPhaseNavigation(
       ...(importBtn
         ? [{ id: 'import-yaml', group: 'action' as const, label: t('infraImport.cmd'), keywords: 'yaml compose manifesto manifest importar import contêiner container deployment ingress', run: () => openImportDialog(importOptions), disabled: locked }]
         : []),
+      ...(duelSendBtn && duelInvite
+        ? [{ id: 'duel-send', group: 'action' as const, label: t('duel.sendCmd'), keywords: 'duelo duel enviar send placar scoreboard', run: () => openDuelSend({ ...duelOptions, invite: duelInvite }) }]
+        : []),
+      ...(duelBtn ? [{ id: 'duel-challenge', group: 'action' as const, label: t('duel.cmd'), keywords: 'duelo duel desafiar challenge amigo friend link placar', run: () => openDuelChallenge(duelOptions) }] : []),
       ...(videoBtn ? [{ id: 'video-export', group: 'action' as const, label: t('video.cmd'), keywords: 'vídeo video shorts reels vertical exportar export 9:16', run: () => startVideoExport(videoBtn, videoOptions) }] : []),
       ...PALETTE_IDS.map(
         (id): CanvasCommand => ({
@@ -1842,6 +1879,8 @@ export function mountPhaseNavigation(
       { element: versionsMenuBtn, phoneOnly: true },
       { element: glossaryMenuBtn },
       ...(isRogue ? [] : [{ element: shareBtn }]),
+      ...(duelSendBtn ? [{ element: duelSendBtn }] : []),
+      ...(duelBtn ? [{ element: duelBtn }] : []),
       ...(videoBtn ? [{ element: videoBtn }] : []),
       ...(importBtn ? [{ element: importBtn }] : []),
       { element: settingsPanel.root },
@@ -1851,6 +1890,19 @@ export function mountPhaseNavigation(
     onClosePalette: () => palette.close(),
   });
   canvasLayoutRef.current = canvasLayout;
+  if (duelInvite) {
+    const c = duelInvite.challenger;
+    const nf = new Intl.NumberFormat(getLocale() === 'en' ? 'en-US' : 'pt-BR');
+    window.__GAME_STATE__.duel = { role: 'rival', slug: duelInvite.slug, status: 'invited', challenger: c };
+    showAppNotice(
+      shell,
+      tReplace('duel.invite', { name: c.name || t('duel.anon'), mission: duelOptions.getMissionTitle(), score: c.score, stars: c.stars, total: c.starsTotal, cost: nf.format(c.costUsd), p99: nf.format(c.p99Ms) }) +
+        (duelInvite.board?.length
+          ? ` ${tReplace('duel.inviteBoard', { n: duelInvite.responses ?? duelInvite.board.length, best: duelInvite.board[0]!.score, name: duelInvite.board[0]!.name || t('duel.anon') })}`
+          : ''),
+      { testId: 'duel-invite', closeLabel: t('notice.close'), timeoutMs: 20000 },
+    ).classList.add('sdq-app-notice--canvas');
+  }
   /* AD-148: o Ultimato no /play tem o botão da paleta no topo, também a corrida aberta direto por link */
   const runPaletteButton = isRogue ? createPaletteButton(t('palettePicker.button'), 'run-palette-open') : null;
   const unbindRunPalette = runPaletteButton ? bindPaletteButton(runPaletteButton, { locale: () => getLocale() }) : () => undefined;
@@ -2241,6 +2293,7 @@ export function mountPhaseNavigation(
     contract?.schedule();
     rogue?.saveDraft(graph);
     rogueChrome?.graphChanged();
+    interviewer?.graphChanged(graph);
     minimap?.refresh();
     diagramView.refresh();
     if (incident) {
@@ -2481,6 +2534,21 @@ export function mountPhaseNavigation(
         soundedResult = judgeResult;
         playSfx('judge-note', { storage: options.storage });
       }
+      if (resultPanel && interviewer) {
+        resultPanel.root.querySelector('[data-testid="live-interview-result"]')?.remove();
+        const sum = interviewer.tally();
+        if (sum.score !== null) {
+          const section = document.createElement('section');
+          section.setAttribute('data-testid', 'live-interview-result');
+          section.dataset.score = String(sum.score);
+          const h = document.createElement('h3');
+          h.textContent = t('liveInterview.result.title');
+          const p = document.createElement('p');
+          p.textContent = tReplace('liveInterview.result.body', { score: sum.score, band: t(`liveInterview.band.${interviewBand(sum.score)}`), asked: sum.asked });
+          section.append(h, p);
+          resultPanel.attachSection(section);
+        }
+      }
       if (resultPanel && mission && missionResultFor !== judgeResult) {
         missionResultFor = judgeResult;
         const record = loadProgressState(options.storage).quests[problemId];
@@ -2639,6 +2707,7 @@ export function mountPhaseNavigation(
       findingsPanel.destroy();
       workloadPanel?.destroy();
       mentorPanel?.destroy();
+      interviewer?.destroy();
       liveMetricsPanel?.destroy();
       chaosLabPanel?.destroy();
       quickChaos?.destroy();

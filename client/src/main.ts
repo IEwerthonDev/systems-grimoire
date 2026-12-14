@@ -116,7 +116,7 @@ function showGame(): void {
 }
 
 /* link compartilhado: painel, tour, veredito e convite do X no idioma de quem vê, não do autor (AD-135) */
-if (location.pathname.startsWith(PLAY_PATH) && new URLSearchParams(location.search).has('d')) adoptViewerLocale(storage);
+if (location.pathname.startsWith(PLAY_PATH) && /[?&](d|duel)=/.test(location.search)) adoptViewerLocale(storage);
 
 router = startRouter({
   onRoute: (route) => (route === 'landing' ? showLanding() : showGame()),

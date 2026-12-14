@@ -15,7 +15,7 @@ import { MQ, layoutBand, type LayoutBand } from './breakpoints';
  * right column reserved for the panels. ≤900px keeps the phone dock, tab bar and sheets.
  */
 /** `rogue` = aba Ultimato; `codex` = Catálogo (Códex de maldições), também do Ultimato. */
-export type CanvasTabId = 'incident' | 'rogue' | 'codex' | 'inspector' | 'findings' | 'metrics' | 'mentor' | 'workload' | 'chaos';
+export type CanvasTabId = 'incident' | 'rogue' | 'codex' | 'inspector' | 'findings' | 'metrics' | 'mentor' | 'interviewer' | 'workload' | 'chaos';
 
 export interface CanvasPanelTab {
   id: CanvasTabId;
@@ -1285,6 +1285,7 @@ const TAB_ICON: Record<CanvasTabId, Parameters<typeof uiIcon>[0]> = {
   findings: 'eye',
   metrics: 'scales',
   mentor: 'sage',
+  interviewer: 'scroll',
   workload: 'hourglass',
   chaos: 'flame',
 };
