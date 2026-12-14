@@ -1,4 +1,4 @@
-import type { Headroom } from '@sdq/shared';
+import type { WaitingRoomPass } from '@sdq/shared';
 import type { SessionHeader } from './session-header';
 import { getLocale, LOCALE_CHANGE_EVENT } from '../i18n/locale';
 import { t, tReplace } from '../i18n/t';
@@ -78,7 +78,7 @@ export interface CapacityReadout {
   /** The cost check's own verdict at the mission load, when there is one (wins over maxRps). */
   missionOk?: boolean | null;
   /** AD-161: a waiting room accepts up to maxRps but lets only `passRps` through; the rest waits in line. */
-  waitingRoom?: { label: string; passRps: number; isBottleneck: boolean } | null;
+  waitingRoom?: WaitingRoomPass | null;
 }
 
 export interface CanvasLayout {
@@ -139,12 +139,6 @@ export function formatRpsNumber(rps: number, locale: string): string {
   return new Intl.NumberFormat(locale === 'en' ? 'en-US' : 'pt-BR', {
     maximumFractionDigits: 0,
   }).format(Math.round(rps));
-}
-
-/** AD-161: the waiting room of a headroom, as the capacity readout shows it. */
-export function waitingRoomReadout(headroom: Pick<Headroom, 'waitingRoom' | 'bottleneckId'>): CapacityReadout['waitingRoom'] {
-  const room = headroom.waitingRoom;
-  return room ? { label: room.label, passRps: room.passRps, isBottleneck: room.id === headroom.bottleneckId } : null;
 }
 
 /** Text of the capacity readout next to the traffic slider ("Aguenta até N RPS; gargalo: X"). */

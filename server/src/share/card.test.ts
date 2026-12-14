@@ -11,6 +11,7 @@ import {
   type ArchitectureGraph,
   type SharedDesign,
   type ShareVerdict,
+  waitingRoomPass,
 } from '@sdq/shared';
 import { CARD_ASSETS } from './card-assets';
 import {
@@ -206,6 +207,56 @@ describe('"Aguenta até" é a capacidade, não a vazão servida', () => {
       expect(texts.some((t) => t.startsWith('Aguenta'))).toBe(false);
     }
     expect(layoutShareCard({ ...noEdges, lang: 'en' }).texts.map((t) => t.text)).toContain('Load');
+  });
+});
+
+describe('sala de espera na prévia: o que de fato passa (AD-161 + AD-163)', () => {
+  const room = (overflow: 'wait' | 'reject', lang?: 'en'): SharedDesign => ({
+    v: 1,
+    problemId: SANDBOX_PROBLEM_ID,
+    title: 'Fila na porta',
+    ...(lang ? { lang } : {}),
+    graph: {
+      nodes: [
+        { id: 'mobile', type: 'client_mobile', label: 'Mobile App', position: { x: 0, y: 0 } },
+        {
+          id: 'rl',
+          type: 'rate_limiter',
+          label: 'Porteiro',
+          position: { x: 260, y: 0 },
+          config: { kind: 'rate_limiter', algorithm: 'token_bucket', limitPerSec: 2500, scope: 'global', overflow },
+        },
+        { id: 'app', type: 'app_server', label: 'App', replicas: 2, position: { x: 520, y: 0 } },
+      ],
+      edges: [
+        { id: 'e1', from: 'mobile', to: 'rl', direction: 'forward' },
+        { id: 'e2', from: 'rl', to: 'app', direction: 'forward' },
+      ],
+      simulation: { running: true, speed: 1, traffic: 1, rps: 5000, readRatio: 80 },
+    },
+  });
+  const rowAfter = (l: ShareCardLayout, label: string) => {
+    const i = l.texts.findIndex((t) => t.text === label);
+    return i < 0 ? null : l.texts[i + 1]!.text;
+  };
+
+  it('aceita mais do que deixa passar: a prévia mostra o mesmo "deixa passar" do aviso do topo, em PT e EN', () => {
+    const h = statusHeadroom(room('wait').graph, null)!;
+    const pass = waitingRoomPass(h)!;
+    expect(pass.passRps).toBe(2500);
+    expect(h.maxRps).toBeGreaterThan(pass.passRps);
+    const pt = layoutShareCard(room('wait'));
+    expect(rowAfter(pt, 'Deixa passar')).toBe('2,5k req/s');
+    expect(pt.texts.some((t) => t.text.startsWith('Aguenta'))).toBe(false);
+    expect(rowAfter(layoutShareCard(room('wait', 'en')), 'Lets through')).toBe('2.5k req/s');
+  });
+
+  it('sem sala de espera (429 no excesso), segue "Aguenta até" com a capacidade', () => {
+    const h = statusHeadroom(room('reject').graph, null)!;
+    expect(waitingRoomPass(h)).toBeNull();
+    const l = layoutShareCard(room('reject'));
+    expect(rowAfter(l, 'Aguenta até') ?? rowAfter(l, 'Aguenta mais de')).toBe(`${formatCapacity(h.maxRps, 'pt-BR')} req/s`);
+    expect(rowAfter(l, 'Deixa passar')).toBeNull();
   });
 });
 

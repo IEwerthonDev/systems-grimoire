@@ -9,6 +9,7 @@ import {
   RUNES_V2,
   SANDBOX_PROBLEM_ID,
   statusHeadroom,
+  waitingRoomPass,
   type ComponentType,
   type ShareLang,
   type SharedDesign,
@@ -157,6 +158,7 @@ const COPY = {
     empty: 'Desenho vazio',
     holdsUpTo: 'Aguenta até',
     holdsMore: 'Aguenta mais de',
+    letsThrough: 'Deixa passar',
     loadOnly: 'Carga',
     p95: 'p95',
     status: { PASS: 'Aprovado', PARTIAL: 'Parcial', FAIL: 'Reprovado' },
@@ -175,6 +177,7 @@ const COPY = {
     empty: 'Empty drawing',
     holdsUpTo: 'Holds up to',
     holdsMore: 'Holds more than',
+    letsThrough: 'Lets through',
     loadOnly: 'Load',
     p95: 'p95',
     status: { PASS: 'Passed', PARTIAL: 'Partial', FAIL: 'Failed' },
@@ -499,7 +502,8 @@ export function formatCapacity(value: number, lang: ShareLang): string {
  * O primeiro número: a capacidade, o mesmo do aviso do topo do jogo ("Aguenta até N RPS; gargalo: X"), de
  * `statusHeadroom` (na missão, com a carga e o mix da missão; no Laboratório, com a carga do desenho). Nunca a vazão
  * servida, que num desenho reprovado pareceria "aguenta". Sem gargalo até o teto do motor: "Aguenta mais de N", como
- * o jogo. Capacidade 0 ou indefinida: "Carga N req/s".
+ * o jogo. Capacidade 0 ou indefinida: "Carga N req/s". Com sala de espera abaixo da capacidade (AD-161), o que de fato
+ * passa: "Deixa passar L", a mesma `waitingRoomPass` do aviso do topo (AD-163).
  */
 export function capacityRow(design: SharedDesign, stats: ShareStats, lang: ShareLang): [string, string] {
   const c = COPY[lang];
@@ -508,6 +512,8 @@ export function capacityRow(design: SharedDesign, stats: ShareStats, lang: Share
   const mission = design.problemId === SANDBOX_PROBLEM_ID ? null : getMission(design.problemId);
   const headroom = graph.nodes.length > 0 && graph.edges.length > 0 ? statusHeadroom(graph, mission) : null;
   if (!headroom || !Number.isFinite(headroom.maxRps) || headroom.maxRps < 1) return [c.loadOnly, rps(headroom?.currentRps ?? stats.loadRps)];
+  const room = waitingRoomPass(headroom);
+  if (room) return [c.letsThrough, `${formatCapacity(room.passRps, lang)} req/s`];
   return [headroom.bottleneckId === null ? c.holdsMore : c.holdsUpTo, `${formatCapacity(headroom.maxRps, lang)} req/s`];
 }
 

@@ -111,8 +111,8 @@ export {
 export type { CacheHitRate, CacheWorkload } from './simulation/cache-hit-rate';
 export { effectiveShards, hotShardShare, MAX_WORKER_CONCURRENCY, serversOf, workerRpsPerReplica } from './simulation/node-capacity';
 export { unitMonthlyCostUsd } from './simulation/node-cost';
-export { findHeadroom } from './simulation/headroom';
-export type { Headroom } from './simulation/headroom';
+export { findHeadroom, waitingRoomPass } from './simulation/headroom';
+export type { Headroom, WaitingRoomPass } from './simulation/headroom';
 export { HEALTH_STRAIN_FROM, healthTone, nodeHealth } from './simulation/node-health';
 export type { HealthTone, NodeStrain } from './simulation/node-health';
 export { analyzeDualWrites, analyzeDuplicateWrites, analyzePaths, analyzeTopology } from './simulation/analyze-topology';

@@ -20,6 +20,19 @@ export interface Headroom {
   waitingRoom?: { id: string; label: string; passRps: number };
 }
 
+/** AD-161: what passes through the waiting room, as the HUD and the link preview both say it. */
+export interface WaitingRoomPass {
+  label: string;
+  passRps: number;
+  /** The waiting room is also the first node to saturate (it accepts no more than it lets through plus its line). */
+  isBottleneck: boolean;
+}
+
+export function waitingRoomPass(headroom: Pick<Headroom, 'waitingRoom' | 'bottleneckId'>): WaitingRoomPass | null {
+  const room = headroom.waitingRoom;
+  return room ? { label: room.label, passRps: room.passRps, isBottleneck: room.id === headroom.bottleneckId } : null;
+}
+
 function waitingRoomOf(graph: ArchitectureGraph, maxRps: number): Headroom['waitingRoom'] {
   let best: Headroom['waitingRoom'];
   for (const node of graph.nodes) {

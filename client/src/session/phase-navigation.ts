@@ -34,6 +34,7 @@ import {
   runResilienceProbe,
   SANDBOX_PROBLEM_ID,
   statusHeadroom,
+  waitingRoomPass,
   triggeredPitfalls,
   URL_SHORTENER_ID,
   verdictToSessionStatus,
@@ -120,7 +121,7 @@ import {
   promisedSlo,
 } from './mission-contract';
 import { bindPaletteButton, createPaletteButton, setPaletteButtonLabel } from '../ui/palette-button';
-import { capacityText, mountCanvasLayout, waitingRoomReadout, setZoomReadout, type CanvasLayout, type CanvasLeftPanel, type CanvasPanelTab, type CanvasTabId } from '../ui/canvas-layout';
+import { capacityText, mountCanvasLayout, setZoomReadout, type CanvasLayout, type CanvasLeftPanel, type CanvasPanelTab, type CanvasTabId } from '../ui/canvas-layout';
 import { bindCanvasShortcuts, mountShortcutsDialog, type CanvasMode } from '../ui/canvas-shortcuts';
 import { mountCommandPalette, type CanvasCommand } from '../ui/command-palette';
 import { effectivePalette, setPalette, surprisePalette } from '../theme/palette-preference';
@@ -845,7 +846,7 @@ export function mountPhaseNavigation(
               ceiling: headroom.bottleneckId === null,
               missionRps,
               missionOk,
-              waitingRoom: waitingRoomReadout(headroom),
+              waitingRoom: waitingRoomPass(headroom),
             }
           : { maxRps: null, currentRps: 0, bottleneck: null },
       );
@@ -1542,7 +1543,7 @@ export function mountPhaseNavigation(
                       currentRps: headroom.currentRps,
                       bottleneck: headroom.bottleneckLabel ?? (headroom.bottleneckId ? componentDisplayName(headroom.bottleneckId) : null),
                       ceiling: headroom.bottleneckId === null,
-                      waitingRoom: waitingRoomReadout(headroom),
+                      waitingRoom: waitingRoomPass(headroom),
                     },
                     getLocale(),
                   ).text
