@@ -110,6 +110,8 @@ export interface GameState {
   /** Home arena on the quest board (AD-120). */
   /** Convite "me segue no X" (AD-127). */
   followX?: { open: boolean; reason: string } | null;
+  /** Vídeo vertical do desenho (AD-175): o último Blob gravado, em bytes e milissegundos. */
+  videoExport?: { status: 'recording' | 'done' | 'failed'; bytes: number; mimeType: string; durationMs: number } | null;
   arena?: { state: 'loading' | 'live' | 'still' | 'paused'; origin: 'draft' | 'sealed' | 'sample'; missionId: string; rps: number; wounded: string[] } | null;
 }
 
