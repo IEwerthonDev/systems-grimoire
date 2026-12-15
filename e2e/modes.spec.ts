@@ -48,6 +48,7 @@ async function watchModeCards(page: Page): Promise<void> {
         frames.push([ra.y + window.scrollY, ra.height, rb.y + window.scrollY, rb.height]);
       }
       if (performance.now() - t0 < 2500) requestAnimationFrame(tick);
+      else (window as unknown as { __modeDone: boolean }).__modeDone = true;
     };
     requestAnimationFrame(tick);
   });
@@ -102,8 +103,7 @@ for (const size of SIZES) {
         await page.goto('/play');
         await expect(page.getByTestId('library-modes')).toBeVisible();
         await expect(page.getByTestId('library-arena-caption-live')).not.toHaveText(/^\s*$/);
-        await page.waitForFunction(() => document.fonts.status === 'loaded');
-        await page.waitForTimeout(400);
+        await page.waitForFunction(() => document.fonts.status === 'loaded' && (window as unknown as { __modeDone?: boolean }).__modeDone === true);
         const frames = await page.evaluate(() => (window as unknown as { __modeFrames: number[][] }).__modeFrames);
         expect(frames.length).toBeGreaterThan(5);
         const [y0, h0, y1, h1] = frames[0]!;

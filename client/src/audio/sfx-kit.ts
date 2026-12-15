@@ -109,22 +109,22 @@ export const RECIPES: Readonly<Record<SfxId, (o: Out) => void>> = {
   },
   /* conectar seta: zap ascendente de ~150 ms */
   connect: (o) => {
-    tone(o, { type: 'sawtooth', f0: 320, f1: 1500, attack: 0.01, decay: 0.14, peak: 0.12 });
-    tone(o, { type: 'square', f0: 640, f1: 2900, attack: 0.01, decay: 0.12, peak: 0.04 });
-    noise(o, { filter: 'highpass', f0: 3000, decay: 0.06, peak: 0.08 });
+    tone(o, { type: 'sawtooth', f0: 320, f1: 1500, attack: 0.01, decay: 0.14, peak: 0.3 });
+    tone(o, { type: 'square', f0: 640, f1: 2900, attack: 0.01, decay: 0.12, peak: 0.1 });
+    noise(o, { filter: 'highpass', f0: 3000, decay: 0.06, peak: 0.2 });
   },
   /* horda começa: tambor grave + riser */
   'horde-start': (o) => {
-    tone(o, { f0: 78, f1: 42, decay: 0.55, peak: 0.6 });
-    noise(o, { filter: 'lowpass', f0: 240, decay: 0.18, peak: 0.4 });
-    tone(o, { f0: 78, f1: 42, at: 0.32, decay: 0.45, peak: 0.45 });
-    noise(o, { filter: 'bandpass', f0: 380, f1: 3200, q: 2, at: 0.1, attack: 0.85, decay: 0.12, peak: 0.16 });
-    tone(o, { type: 'sawtooth', f0: 180, f1: 720, at: 0.1, attack: 0.85, decay: 0.1, peak: 0.035 });
+    tone(o, { f0: 78, f1: 42, decay: 0.55, peak: 0.42 });
+    noise(o, { filter: 'lowpass', f0: 240, decay: 0.18, peak: 0.28 });
+    tone(o, { f0: 78, f1: 42, at: 0.32, decay: 0.45, peak: 0.32 });
+    noise(o, { filter: 'bandpass', f0: 380, f1: 3200, q: 2, at: 0.1, attack: 0.85, decay: 0.12, peak: 0.11 });
+    tone(o, { type: 'sawtooth', f0: 180, f1: 720, at: 0.1, attack: 0.85, decay: 0.1, peak: 0.025 });
   },
   /* gargalo: sino rachado (parciais desafinadas que batem + estalo) */
   bottleneck: (o) => {
-    noise(o, { filter: 'highpass', f0: 2500, decay: 0.03, peak: 0.25 });
-    partials(o, 470, [1, 2.32, 3.86, 5.41], o.t + 0.005, 1.1, 0.2, 38);
+    noise(o, { filter: 'highpass', f0: 2500, decay: 0.03, peak: 0.21 });
+    partials(o, 470, [1, 2.32, 3.86, 5.41], o.t + 0.005, 1.1, 0.17, 38);
   },
   /* peça cai: pedra quebrando + whoosh descendente */
   'node-down': (o) => {
@@ -141,9 +141,9 @@ export const RECIPES: Readonly<Record<SfxId, (o: Out) => void>> = {
   },
   /* selo: cera + impacto metálico */
   seal: (o) => {
-    noise(o, { filter: 'lowpass', f0: 700, f1: 300, attack: 0.03, decay: 0.16, peak: 0.25 });
-    tone(o, { f0: 95, f1: 55, at: 0.14, decay: 0.25, peak: 0.5 });
-    partials(o, 660, [1, 1.61, 2.47, 3.53], o.t + 0.14, 0.8, 0.16);
+    noise(o, { filter: 'lowpass', f0: 700, f1: 300, attack: 0.03, decay: 0.16, peak: 0.2 });
+    tone(o, { f0: 95, f1: 55, at: 0.14, decay: 0.25, peak: 0.4 });
+    partials(o, 660, [1, 1.61, 2.47, 3.53], o.t + 0.14, 0.8, 0.13);
   },
   /* vitória: jingle ascendente */
   victory: (o) => {
@@ -162,8 +162,8 @@ export const RECIPES: Readonly<Record<SfxId, (o: Out) => void>> = {
   },
   /* abrir grimório: página virando */
   'grimoire-open': (o) => {
-    noise(o, { filter: 'bandpass', f0: 1100, f1: 3800, q: 1.2, attack: 0.06, decay: 0.12, peak: 0.16 });
-    noise(o, { filter: 'bandpass', f0: 3200, f1: 1500, q: 1.2, at: 0.12, attack: 0.03, decay: 0.12, peak: 0.1 });
+    noise(o, { filter: 'bandpass', f0: 1100, f1: 3800, q: 1.2, attack: 0.06, decay: 0.12, peak: 0.64 });
+    noise(o, { filter: 'bandpass', f0: 3200, f1: 1500, q: 1.2, at: 0.12, attack: 0.03, decay: 0.12, peak: 0.4 });
   },
 };
 
