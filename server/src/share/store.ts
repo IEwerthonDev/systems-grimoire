@@ -31,12 +31,21 @@ export interface ShareStore {
   /** Acrescenta a resposta e devolve quantas o duelo tem. */
   addDuelResponse(slug: string, entry: DuelEntry): Promise<number>;
   duelResponses(slug: string): Promise<DuelEntry[]>;
+  /**
+   * Marca de quem já jogou o duelo (AD-181): grava `value` em `key` só se ainda não existe e devolve null; se já existe,
+   * devolve o que estava lá (quem criou ou quem respondeu).
+   */
+  claimDuel(slug: string, key: string, value: string): Promise<string | null>;
 }
+
+/** As marcas de quem jogou vencem em 180 dias (o placar fica; quem volta depois disso pode responder de novo). */
+export const DUEL_CLAIM_TTL_SEC = 180 * 24 * 3600;
 
 export const SHARE_KEY = (slug: string): string => `share:d:${slug}`;
 export const SHARE_CONTENT_KEY = (hash: string): string => `share:h:${hash}`;
 export const DUEL_KEY = (slug: string): string => `share:duel:${slug}`;
 export const DUEL_RESPONSES_KEY = (slug: string): string => `share:duel:${slug}:r`;
+export const DUEL_CLAIM_KEY = (slug: string, key: string): string => `share:duel:${slug}:c:${key}`;
 
 function readEntries(raw: unknown): DuelEntry[] {
   return Array.isArray(raw) ? raw.map((e) => parseDuelEntry(typeof e === 'string' ? safeJson(e) : e)).filter((e): e is DuelEntry => e !== null) : [];
@@ -106,12 +115,22 @@ export class InMemoryShareStore implements ShareStore {
   async duelResponses(slug: string): Promise<DuelEntry[]> {
     return readEntries(this.responses.get(slug) ?? []);
   }
+
+  readonly claims = new Map<string, string>();
+
+  async claimDuel(slug: string, key: string, value: string): Promise<string | null> {
+    const k = DUEL_CLAIM_KEY(slug, key);
+    const had = this.claims.get(k);
+    if (had !== undefined) return had;
+    this.claims.set(k, value);
+    return null;
+  }
 }
 
 /** Os comandos do KV que o compartilhamento usa (1 comando do Upstash cada). */
 export interface ShareKvClient {
   get<T>(key: string): Promise<T | null>;
-  set(key: string, value: unknown, opts?: { nx?: boolean }): Promise<unknown>;
+  set(key: string, value: unknown, opts?: { nx?: boolean; ex?: number }): Promise<unknown>;
   rpush(key: string, ...values: unknown[]): Promise<number>;
   lrange<T>(key: string, start: number, stop: number): Promise<T[]>;
 }
@@ -151,6 +170,13 @@ export class KvShareStore implements ShareStore {
 
   async duelResponses(slug: string): Promise<DuelEntry[]> {
     return readEntries(await this.kv.lrange<unknown>(DUEL_RESPONSES_KEY(slug), 0, -1));
+  }
+
+  async claimDuel(slug: string, key: string, value: string): Promise<string | null> {
+    const k = DUEL_CLAIM_KEY(slug, key);
+    if ((await this.kv.set(k, value, { nx: true, ex: DUEL_CLAIM_TTL_SEC })) != null) return null;
+    const had = await this.kv.get<unknown>(k);
+    return typeof had === 'string' ? had : 'answer';
   }
 }
 

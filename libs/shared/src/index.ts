@@ -455,11 +455,13 @@ export {
   DUEL_NAME_MAX_CHARS,
   duelMetricWinners,
   duelWinner,
+  isDuelPlayerId,
   isDuelProblemId,
   parseDuelBody,
   parseDuelEntry,
   parseStoredDuel,
   rankDuelEntries,
 } from './share/duel';
-export type { DuelBodyParse, DuelEntry, DuelScore, DuelSide, StoredDuel } from './share/duel';
+export type { DuelBodyParse, DuelEntry, DuelRejectCode, DuelScore, DuelSide, StoredDuel } from './share/duel';
+export { duelGraphFingerprint, sameDuelDesign } from './share/duel-fingerprint';
 export * from './interview';

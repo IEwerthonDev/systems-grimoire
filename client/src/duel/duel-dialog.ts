@@ -225,9 +225,12 @@ export function openSendDialog(opts: SendOptions): Shell {
     rememberDuelName(name);
     void answerDuel(opts.slug, opts.problemId, opts.graph, name).then((result) => {
       if (!result.ok) {
-        send.disabled = false;
+        const final = result.code !== undefined && result.code !== 'copied';
+        send.disabled = final;
         status.className = 'sdq-duel__error';
-        status.textContent = t('duel.failed');
+        status.setAttribute('data-testid', 'duel-refused');
+        if (result.code) status.dataset.code = result.code;
+        status.textContent = result.code ? t(`duel.refused.${result.code}`) : t('duel.failed');
         return;
       }
       const a = result.answer;

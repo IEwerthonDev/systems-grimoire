@@ -82,6 +82,11 @@ export const LIVE_UI_PT_BR: Record<string, string> = {
   'duel.board.others': 'Melhores respostas',
   'duel.board.openRival': 'Abrir o desenho do desafiante (nova aba)',
   'duel.board.rule': 'Desempate: nota, selo, estrelas, custo menor, p99 menor. Tudo recalculado pelo motor no servidor.',
+  'duel.refused.already-answered': 'Este navegador já respondeu este duelo. Cada pessoa responde uma vez.',
+  'duel.refused.own-duel': 'Este duelo é seu. Mande o link para outra pessoa responder.',
+  'duel.refused.copied': 'Este é o desenho de quem te desafiou, só com outros nomes e lugares. Mande um desenho seu.',
+  'duel.refused.network-limit': 'Desta rede já saíram 3 jogadas neste duelo. Responda de outra conexão.',
+  'duel.refused.full': 'Este duelo já tem 50 respostas e fechou.',
 };
 
 export const LIVE_UI_EN: Record<string, string> = {
@@ -167,4 +172,9 @@ export const LIVE_UI_EN: Record<string, string> = {
   'duel.board.others': 'Best answers',
   'duel.board.openRival': "Open the challenger's design (new tab)",
   'duel.board.rule': 'Tie-break: score, seal, stars, lower cost, lower p99. All recomputed by the engine on the server.',
+  'duel.refused.already-answered': 'This browser already answered this duel. Each person answers once.',
+  'duel.refused.own-duel': 'This duel is yours. Send the link to someone else to answer.',
+  'duel.refused.copied': "This is your challenger's design with other names and places. Send a design of your own.",
+  'duel.refused.network-limit': 'This network already sent 3 plays to this duel. Answer from another connection.',
+  'duel.refused.full': 'This duel already has 50 answers and is closed.',
 };

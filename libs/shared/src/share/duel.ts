@@ -112,7 +112,15 @@ export function duelMetricWinners(challenger: DuelScore, rival: DuelScore): Reco
   };
 }
 
-export type DuelBodyParse = { ok: true; problemId: string; graph: ArchitectureGraph; name: string; lang: ShareLang } | { ok: false; error: string };
+export type DuelBodyParse = { ok: true; problemId: string; graph: ArchitectureGraph; name: string; lang: ShareLang; player?: string } | { ok: false; error: string };
+
+/** Identificador anônimo que o navegador guarda para o duelo (AD-181): 16 a 64 caracteres de URL. */
+export function isDuelPlayerId(raw: unknown): raw is string {
+  return typeof raw === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(raw);
+}
+
+/** Por que o servidor recusa uma resposta: o cliente traduz o código (PT/EN). */
+export type DuelRejectCode = 'already-answered' | 'own-duel' | 'copied' | 'network-limit' | 'full';
 
 /**
  * Corpo de criar ou responder um duelo: `{ v: 1, problemId, graph, name?, lang? }`. Só o grafo e o apelido entram:
@@ -128,7 +136,9 @@ export function parseDuelBody(body: unknown): DuelBodyParse {
   const name = cleanDuelName(raw.name);
   if (name === null) return { ok: false, error: `name must be up to ${DUEL_NAME_MAX_CHARS} characters` };
   if (raw.lang != null && raw.lang !== 'pt-BR' && raw.lang !== 'en') return { ok: false, error: 'lang must be pt-BR or en' };
-  return { ok: true, problemId: raw.problemId, graph: normalizeGraph(raw.graph), name, lang: raw.lang === 'en' ? 'en' : 'pt-BR' };
+  if (raw.player != null && !isDuelPlayerId(raw.player)) return { ok: false, error: 'player must be 16 to 64 URL-safe characters' };
+  const base = { ok: true as const, problemId: raw.problemId, graph: normalizeGraph(raw.graph), name, lang: raw.lang === 'en' ? ('en' as const) : ('pt-BR' as const) };
+  return isDuelPlayerId(raw.player) ? { ...base, player: raw.player } : base;
 }
 
 function isNum(v: unknown, max = 1e9): v is number {

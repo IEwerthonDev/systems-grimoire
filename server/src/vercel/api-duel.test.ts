@@ -13,7 +13,7 @@ interface FakeRes {
 
 type Route = ReturnType<typeof createShareRoute>;
 
-function call(route: Route, req: { method: string; body?: unknown; query?: Record<string, string> }): Promise<FakeRes> {
+function call(route: Route, req: { method: string; body?: unknown; query?: Record<string, string>; ip?: string }): Promise<FakeRes> {
   const out: FakeRes = { statusCode: 200, headers: {}, body: undefined };
   const res = {
     setHeader(k: string, v: string) {
@@ -34,8 +34,9 @@ function call(route: Route, req: { method: string; body?: unknown; query?: Recor
     },
     headersSent: false,
   } as unknown as VercelResponse;
-  const headers = { host: 'systems-grimoire.vercel.app', 'x-real-ip': '10.0.0.9' };
-  return route({ query: {}, ...req, headers } as unknown as VercelRequest, res).then(() => out);
+  const { ip = '10.0.0.9', ...rest } = req;
+  const headers = { host: 'systems-grimoire.vercel.app', 'x-real-ip': ip };
+  return route({ query: {}, ...rest, headers } as unknown as VercelRequest, res).then(() => out);
 }
 
 const great = MISSION_FIXTURES['url-shortener/great']!;
@@ -137,5 +138,94 @@ describe('duelo assíncrono (AD-178, AD-179)', () => {
     await call(route, { method: 'POST', query: { duel: slug }, body: { v: 1, problemId: 'url-shortener', graph: great } });
     expect((data.get(`share:duel:${slug}:r`) as unknown[]).length).toBe(1);
     expect((await store.duelResponses(slug))[0]!.score).toBe(100);
+  });
+
+  describe('uma resposta por jogador e nada de copiar o desafiante (AD-181)', () => {
+    const ok = MISSION_FIXTURES['url-shortener/ok']!;
+    const player = (n: number): string => `player-${String(n).padStart(12, '0')}`;
+    const send = (route: Route, slug: string, graph: unknown, extra: { player?: string; ip?: string } = {}) =>
+      call(route, { method: 'POST', query: { duel: slug }, ip: extra.ip, body: { v: 1, problemId: 'url-shortener', graph, ...(extra.player ? { player: extra.player } : {}) } });
+
+    async function duelOf(route: Route): Promise<string> {
+      const res = await call(route, { method: 'POST', query: { duel: 'new' }, ip: '1.1.1.1', body: { v: 1, problemId: 'url-shortener', graph: great, player: player(0) } });
+      return (res.body as Created).slug;
+    }
+
+    it('o mesmo navegador responde uma vez só, mesmo trocando de rede', async () => {
+      const { route } = setup();
+      const slug = await duelOf(route);
+      expect((await send(route, slug, ok, { player: player(1), ip: '2.2.2.2' })).statusCode).toBe(201);
+      const again = await send(route, slug, bad, { player: player(1), ip: '3.3.3.3' });
+      expect(again.statusCode).toBe(409);
+      expect(again.body).toMatchObject({ code: 'already-answered' });
+      expect(((await call(route, { method: 'GET', query: { duel: slug } })).body as { responses: number }).responses).toBe(1);
+    });
+
+    it('quem criou não responde o próprio duelo', async () => {
+      const { route } = setup();
+      const slug = await duelOf(route);
+      const res = await send(route, slug, ok, { player: player(0), ip: '9.9.9.9' });
+      expect(res.statusCode).toBe(409);
+      expect(res.body).toMatchObject({ code: 'own-duel' });
+    });
+
+    it('a mesma rede responde no máximo 3 vezes contando a criação, mesmo limpando o navegador', async () => {
+      const { route } = setup();
+      const slug = await duelOf(route);
+      expect((await send(route, slug, ok, { player: player(1), ip: '1.1.1.1' })).statusCode).toBe(201);
+      expect((await send(route, slug, bad, { ip: '1.1.1.1' })).statusCode).toBe(201);
+      const fourth = await send(route, slug, ok, { player: player(3), ip: '1.1.1.1' });
+      expect(fourth.statusCode).toBe(409);
+      expect(fourth.body).toMatchObject({ code: 'network-limit' });
+      expect((await send(route, slug, ok, { player: player(4), ip: '4.4.4.4' })).statusCode).toBe(201);
+    });
+
+    it('o desenho do desafiante, com outros ids, rótulos e posições, é recusado; não gasta a vez de quem tentou', async () => {
+      const { route } = setup();
+      const slug = await duelOf(route);
+      const renamed = new Map(great.nodes.map((n, i) => [n.id, `copia-${i}`]));
+      const copy = {
+        ...great,
+        nodes: [...great.nodes].reverse().map((n) => ({ ...n, id: renamed.get(n.id)!, label: `${n.label} (meu)`, position: { x: n.position.x + 300, y: n.position.y * 2 } })),
+        edges: great.edges.map((e, i) => ({ ...e, id: `seta-${i}`, from: renamed.get(e.from)!, to: renamed.get(e.to)! })),
+      };
+      const res = await send(route, slug, copy, { player: player(5), ip: '5.5.5.5' });
+      expect(res.statusCode).toBe(409);
+      expect(res.body).toMatchObject({ code: 'copied' });
+      expect((await send(route, slug, ok, { player: player(5), ip: '5.5.5.5' })).statusCode).toBe(201);
+    });
+
+    it('no KV as marcas são HMAC (sem IP nem id em claro) e vencem com prazo', async () => {
+      const data = new Map<string, unknown>();
+      const ttl = new Map<string, number | undefined>();
+      const kv: ShareKvClient = {
+        async get<T>(key: string) {
+          return (data.get(key) ?? null) as T | null;
+        },
+        async set(key, value, opts) {
+          if (opts?.nx && data.has(key)) return null;
+          data.set(key, JSON.parse(JSON.stringify(value)));
+          ttl.set(key, opts?.ex);
+          return 'OK';
+        },
+        async rpush(key, ...values) {
+          const list = (data.get(key) as unknown[] | undefined) ?? [];
+          list.push(...values.map((v) => JSON.stringify(v)));
+          data.set(key, list);
+          return list.length;
+        },
+        async lrange<T>(key: string) {
+          return ((data.get(key) as T[] | undefined) ?? []) as T[];
+        },
+      };
+      const route = createShareRoute({ env: { AUTH_SECRET: 's' }, store: new KvShareStore(kv), limiter: createRateLimiter({ kv: null }), randomByte: () => 7 });
+      const slug = await duelOf(route);
+      expect((await send(route, slug, ok, { player: player(1), ip: '2.2.2.2' })).statusCode).toBe(201);
+      expect((await send(route, slug, ok, { player: player(1), ip: '2.2.2.3' })).body).toMatchObject({ code: 'already-answered' });
+      const marks = [...data.keys()].filter((k) => k.startsWith(`share:duel:${slug}:c:`));
+      expect(marks.length).toBeGreaterThanOrEqual(4);
+      expect(marks.join()).not.toMatch(/2\.2\.2\.2|player-/);
+      for (const k of marks) expect(ttl.get(k)).toBeGreaterThan(30 * 24 * 3600);
+    });
   });
 });

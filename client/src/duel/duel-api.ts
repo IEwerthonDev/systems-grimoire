@@ -1,4 +1,4 @@
-import { isShareSlug, isValidSharedGraph, parseDuelEntry, type ArchitectureGraph, type DuelEntry, type DuelSide } from '@sdq/shared';
+import { isDuelPlayerId, isShareSlug, isValidSharedGraph, parseDuelEntry, type ArchitectureGraph, type DuelEntry, type DuelRejectCode, type DuelSide } from '@sdq/shared';
 import { getLocale } from '../i18n/locale';
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -23,7 +23,9 @@ export interface DuelAnswer extends DuelBoard {
 
 export type DuelCreateResult = { ok: true; slug: string; url: string; challenger: DuelEntry } | { ok: false; status: number };
 export type DuelFetchResult = { status: 'ok'; duel: DuelBoard } | { status: 'missing' } | { status: 'error' };
-export type DuelAnswerResult = { ok: true; answer: DuelAnswer } | { ok: false; status: number };
+export type DuelAnswerResult = { ok: true; answer: DuelAnswer } | { ok: false; status: number; code?: DuelRejectCode };
+
+const REJECT_CODES: readonly DuelRejectCode[] = ['already-answered', 'own-duel', 'copied', 'network-limit', 'full'];
 
 /** `?duel=<slug>`: null sem o parâmetro, `invalid` quando não é um slug. */
 export function readDuelSlug(search: string): string | null | 'invalid' {
@@ -32,8 +34,31 @@ export function readDuelSlug(search: string): string | null | 'invalid' {
   return isShareSlug(raw) ? raw : 'invalid';
 }
 
+const PLAYER_KEY = 'sdq-duel-player';
+
+/** Identificador anônimo deste navegador nos duelos (AD-181): criado uma vez e guardado; sem storage, um por página. */
+let sessionPlayer: string | null = null;
+export function duelPlayerId(storage: Storage | undefined = typeof localStorage === 'undefined' ? undefined : localStorage): string {
+  try {
+    const saved = storage?.getItem(PLAYER_KEY);
+    if (isDuelPlayerId(saved)) return saved;
+  } catch {
+    /* sem storage: vale o da página */
+  }
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  const fresh = sessionPlayer ?? Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  sessionPlayer = fresh;
+  try {
+    storage?.setItem(PLAYER_KEY, fresh);
+  } catch {
+    /* idem */
+  }
+  return fresh;
+}
+
 function body(problemId: string, graph: ArchitectureGraph, name: string): string {
-  return JSON.stringify({ v: 1, problemId, graph, name, lang: getLocale() === 'en' ? 'en' : 'pt-BR' });
+  return JSON.stringify({ v: 1, problemId, graph, name, player: duelPlayerId(), lang: getLocale() === 'en' ? 'en' : 'pt-BR' });
 }
 
 function linkOf(url: unknown, slug: string): string {
@@ -76,7 +101,10 @@ export async function fetchDuel(slug: string, fetchImpl: FetchLike = fetch): Pro
 export async function answerDuel(slug: string, problemId: string, graph: ArchitectureGraph, name: string, fetchImpl: FetchLike = fetch): Promise<DuelAnswerResult> {
   try {
     const res = await fetchImpl(`/api/share?duel=${encodeURIComponent(slug)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: body(problemId, graph, name) });
-    if (!res.ok) return { ok: false, status: res.status };
+    if (!res.ok) {
+      const code = res.status === 409 ? ((await res.json().catch(() => null)) as { code?: unknown } | null)?.code : undefined;
+      return REJECT_CODES.includes(code as DuelRejectCode) ? { ok: false, status: res.status, code: code as DuelRejectCode } : { ok: false, status: res.status };
+    }
     const data = (await res.json()) as Record<string, unknown>;
     const board = parseBoard(data, slug);
     const you = parseDuelEntry(data.you);

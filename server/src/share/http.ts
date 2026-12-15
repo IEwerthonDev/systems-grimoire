@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import {
   computeDuelScore,
   computeShareStats,
@@ -11,12 +11,15 @@ import {
   parseDuelBody,
   parseSharePublish,
   rankDuelEntries,
+  sameDuelDesign,
   type DuelEntry,
+  type DuelRejectCode,
   type SharedDesign,
   type ShareVerdict,
   type StoredDuel,
 } from '@sdq/shared';
 import { logRouteError } from '../observability/route-error-log';
+import { clientIp } from '../platform/client-ip';
 import { layoutShareCard } from './card-layout';
 import { renderCardPng, type CardAssets } from './card-png';
 import { renderCardSvg } from './card-svg';
@@ -165,6 +168,43 @@ export async function handleShareRequest(req: ShareRequest, deps: ShareDeps): Pr
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
+/** Quantas respostas (com a criação) uma mesma rede pode dar num duelo: casa e escritório dividem IP. */
+export const DUEL_ANSWERS_PER_IP = 3;
+
+const DUEL_REJECT_MESSAGE: Record<DuelRejectCode, string> = {
+  'already-answered': 'This browser already answered this duel',
+  'own-duel': 'You created this duel; send the link to someone else',
+  copied: "The design is the challenger's own design",
+  'network-limit': `This network already sent ${DUEL_ANSWERS_PER_IP} plays to this duel`,
+  full: `This duel already has ${DUEL_MAX_RESPONSES} answers`,
+};
+
+function duelReject(code: DuelRejectCode): ShareHttpResponse {
+  return json(409, { error: 'Duel refused', code, message: DUEL_REJECT_MESSAGE[code] }, NO_STORE);
+}
+
+/** Nem o id do navegador nem o IP ficam no KV em claro: HMAC por duelo. */
+function duelMark(slug: string, kind: 'p' | 'ip', value: string, env: NodeJS.ProcessEnv | undefined): string {
+  const secret = env?.AUTH_SECRET?.trim() || 'sdq-duel';
+  return `${kind}:${createHmac('sha256', secret).update(`${slug}:${kind}:${value}`).digest('base64url').slice(0, 22)}`;
+}
+
+/**
+ * Uma resposta por navegador e por duelo (AD-181), com o IP como reforço para quem limpa o navegador: quem criou marca o
+ * próprio navegador como dono e gasta uma das vagas da rede.
+ */
+async function claimDuelPlay(store: ShareStore, slug: string, role: 'owner' | 'answer', player: string | undefined, ip: string, env: NodeJS.ProcessEnv | undefined): Promise<DuelRejectCode | null> {
+  if (player) {
+    const had = await store.claimDuel(slug, duelMark(slug, 'p', player, env), role);
+    if (had !== null) return had === 'owner' ? 'own-duel' : 'already-answered';
+  }
+  const ipMark = duelMark(slug, 'ip', ip, env);
+  for (let slot = 1; slot <= DUEL_ANSWERS_PER_IP; slot += 1) {
+    if ((await store.claimDuel(slug, `${ipMark}:${slot}`, role)) === null) return null;
+  }
+  return role === 'owner' ? null : 'network-limit';
+}
+
 async function createDuel(store: ShareStore, duel: StoredDuel, randomByte: () => number): Promise<string> {
   for (let attempt = 0; attempt < SLUG_ATTEMPTS; attempt += 1) {
     const slug = makeShareSlug(randomByte);
@@ -187,6 +227,7 @@ async function handleDuelRequest(method: string, duel: string, req: ShareRequest
       const score = computeDuelScore(parsed.problemId, parsed.graph, now)!;
       const challenger: DuelEntry = { ...score, name: parsed.name, at: now.toISOString() };
       const slug = await createDuel(deps.store, { v: 1, problemId: parsed.problemId, lang: parsed.lang, challenger, graph: parsed.graph }, deps.randomByte ?? defaultRandomByte());
+      await claimDuelPlay(deps.store, slug, 'owner', parsed.player, clientIp(req.headers), deps.env);
       return json(201, { slug, url: `${origin}${duelPath(slug)}`, problemId: parsed.problemId, challenger }, NO_STORE);
     }
     if (!isShareSlug(duel)) return json(404, { error: 'Not found', message: 'No duel with this slug' }, NO_STORE);
@@ -201,7 +242,10 @@ async function handleDuelRequest(method: string, duel: string, req: ShareRequest
       if (!parsed.ok) return json(400, { error: 'Invalid request', message: parsed.error }, NO_STORE);
       if (parsed.problemId !== stored.problemId) return json(400, { error: 'Invalid request', message: 'duel is for another mission' }, NO_STORE);
       const before = await deps.store.duelResponses(duel);
-      if (before.length >= DUEL_MAX_RESPONSES) return json(409, { error: 'Duel full', message: `This duel already has ${DUEL_MAX_RESPONSES} answers` }, NO_STORE);
+      if (before.length >= DUEL_MAX_RESPONSES) return duelReject('full');
+      if (sameDuelDesign(parsed.graph, stored.graph)) return duelReject('copied');
+      const refused = await claimDuelPlay(deps.store, duel, 'answer', parsed.player, clientIp(req.headers), deps.env);
+      if (refused) return duelReject(refused);
       const now = new Date();
       const you: DuelEntry = { ...computeDuelScore(stored.problemId, parsed.graph, now)!, name: parsed.name, at: now.toISOString() };
       const count = await deps.store.addDuelResponse(duel, you);
