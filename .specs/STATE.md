@@ -8,9 +8,10 @@
 - Orçamento da landing: entrada 14,4 KB de 35 KB gzip desde a AD-160 (o motor do palco é import dinâmico).
 - AD-173 a AD-175 (14/12/2026): importar YAML de compose ou manifestos no Laboratório (parser próprio, chunk sob demanda) e vídeo vertical 9:16 do desenho para postar.
 - AD-176 a AD-179 (14/12/2026): entrevistador ao vivo (perguntas do motor no momento certo, nota de comunicação por regras ou IA ±15, resposta falada) e duelo assíncrono por link (placar recalculado no servidor, `/duelo/<slug>`).
-- Última decisão: AD-179. Próxima: AD-180.
+- AD-180 a AD-184 (15/12/2026): Quadro sem salto de layout, duelo com uma resposta por navegador e sem cópia do desafiante, prévia PNG do duelo, "Minha IA" no entrevistador e sons medidos no Chromium; som ambiente opcional (na AD-172) e aviso de vídeo sem MediaRecorder no WebKit (na AD-175).
+- Última decisão: AD-184. Próxima: AD-185.
 
-Resumo das ADs 146 a 175 (texto completo e testes no [ADS.md](ADS.md)):
+Resumo das ADs 146 a 184 (texto completo e testes no [ADS.md](ADS.md)):
 - AD-146 — Rate Limiter global com `overflow: 'wait'` é sala de espera: aceita tudo, deixa passar o limite, o resto espera em fila (sem 429).
 - AD-147 — Fila entrega no ritmo de quem consome; excesso vira lag (`QUEUE_LAG`), consumidor fica `warn` no limite.
 - AD-148 — Botão da paleta no topo (landing, Quadro, corrida do Ultimato, Termos/Privacidade/Status/404/Runas); a landing segue a paleta.
@@ -44,7 +45,12 @@ Resumo das ADs 146 a 175 (texto completo e testes no [ADS.md](ADS.md)):
 - AD-176 — Entrevistador ao vivo: perguntas do desenho e do motor (nunca da IA) no momento certo, nota da resposta por regras (IA move ±15), comunicação ao lado da nota técnica, nunca dentro.
 - AD-177 — Resposta falada pela Web Speech API onde existe, texto onde não; `microphone=(self)`.
 - AD-178 — Duelo assíncrono só nas missões; o servidor recalcula nota, selo, estrelas, custo e p99 do grafo; desenho do desafiante só para quem responde.
-- AD-179 — `/duelo/<slug>` com prévia de texto (nota a bater) e imagem geral, sem as runas do desafiante.
+- AD-179 — `/duelo/<slug>` com prévia de texto (nota a bater), sem as runas do desafiante.
+- AD-180 — Quadro sem salto: legenda da vitrine com duas linhas reservadas; cartões medidos quadro a quadro.
+- AD-181 — Duelo: uma resposta por navegador (id anônimo + IP, HMAC no KV) e recusa do desenho equivalente ao do desafiante (impressão digital sem posições).
+- AD-182 — `/duelo/<slug>/og-v1.png`: missão, nota a bater e apelido, sem runas.
+- AD-183 — Entrevistador com a IA do jogador (cofre), mesmas regras do servidor (±15, sem marca real).
+- AD-184 — Sons medidos num OfflineAudioContext do Chromium: nada mudo, sem clipping, duração e volume relativo.
 
 Decisões ativas (restrições): [ADS.md](ADS.md).
 Histórico completo até a AD-127 (texto original de cada AD, handoffs, roadmap): [history/STATE-ate-AD-127.md](history/STATE-ate-AD-127.md).
