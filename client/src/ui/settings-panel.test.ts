@@ -95,6 +95,26 @@ describe('settings-panel', () => {
     expect(host.querySelector<HTMLInputElement>('[data-testid="settings-sound-toggle"]')!.checked).toBe(false);
   });
 
+  it('som ambiente: chave própria, desligada de fábrica, salva, avisa o ambiente e desabilita com o som desligado', () => {
+    let pinged = 0;
+    const ping = (): void => void (pinged += 1);
+    window.addEventListener('sdq-ambient-prefs', ping);
+    mountSettingsPanel(host, { storage });
+    const ambient = host.querySelector<HTMLInputElement>('[data-testid="settings-ambient-toggle"]')!;
+    expect(ambient.checked).toBe(false);
+    expect(host.querySelector('label[for="sdq-ambient-toggle"]')!.textContent).toBe('Som ambiente');
+    ambient.checked = true;
+    ambient.dispatchEvent(new Event('change'));
+    expect(loadPreferences(storage).ambientEnabled).toBe(true);
+    expect(pinged).toBe(1);
+    const sound = host.querySelector<HTMLInputElement>('[data-testid="settings-sound-toggle"]')!;
+    sound.checked = false;
+    sound.dispatchEvent(new Event('change'));
+    expect(ambient.disabled).toBe(true);
+    expect(pinged).toBe(2);
+    window.removeEventListener('sdq-ambient-prefs', ping);
+  });
+
   it('reduzir movimento: começa pela preferência do sistema e a escolha do jogador fica salva', () => {
     const original = window.matchMedia;
     window.matchMedia = ((q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;

@@ -1,6 +1,7 @@
 import { getLocale, LOCALE_CHANGE_EVENT, setLocale, type Locale } from '../i18n/locale';
 import { t } from '../i18n/t';
-import { GRID_MODES, loadPreferences, setSoundEnabled, setSoundVolume, TEXT_SCALES, type UserPreferences } from '../storage/preferences';
+import { GRID_MODES, loadPreferences, setAmbientEnabled, setSoundEnabled, setSoundVolume, TEXT_SCALES, type UserPreferences } from '../storage/preferences';
+import { AMBIENT_PREFS_EVENT } from '../audio/ambient';
 import { playSfx } from '../audio/sfx';
 import {
   cvdStatesChoice,
@@ -240,6 +241,34 @@ export function mountSettingsPanel(
     volumeInput.setAttribute('aria-valuetext', `${prefs.soundVolume}%`);
   };
   syncVolume();
+
+  const ambientRow = document.createElement('div');
+  ambientRow.className = 'sdq-settings-panel__row';
+  const ambientText = document.createElement('div');
+  ambientText.className = 'sdq-settings-panel__text';
+  const ambientLabel = document.createElement('label');
+  ambientLabel.htmlFor = 'sdq-ambient-toggle';
+  const ambientHint = document.createElement('span');
+  ambientHint.className = 'sdq-settings-panel__hint';
+  ambientHint.id = 'sdq-ambient-hint';
+  ambientText.append(ambientLabel, ambientHint);
+  const ambientToggle = document.createElement('input');
+  ambientToggle.type = 'checkbox';
+  ambientToggle.id = 'sdq-ambient-toggle';
+  ambientToggle.setAttribute('aria-describedby', ambientHint.id);
+  ambientToggle.setAttribute('data-testid', 'settings-ambient-toggle');
+  ambientRow.append(ambientText, ambientToggle);
+  const syncAmbient = (): void => {
+    const prefs = loadPreferences(storage);
+    ambientToggle.checked = prefs.ambientEnabled;
+    ambientToggle.disabled = !prefs.soundEnabled;
+    ambientLabel.textContent = t('settings.ambient', undefined, storage);
+    ambientHint.textContent = t('settings.ambientHint', undefined, storage);
+  };
+  syncAmbient();
+  const ambientChanged = (): void => {
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event(AMBIENT_PREFS_EVENT));
+  };
 
   const motionRow = document.createElement('div');
   motionRow.className = 'sdq-settings-panel__row';
@@ -514,6 +543,7 @@ export function mountSettingsPanel(
     openBtn.textContent = t('settings.title', undefined, storage);
     soundLabel.textContent = t('settings.sound', undefined, storage);
     volumeLabel.textContent = t('settings.soundVolume', undefined, storage);
+    syncAmbient();
     motionLabel.textContent = t('settings.motion', undefined, storage);
     motionHint.textContent = t('settings.motionHint', undefined, storage);
     localeLabel.textContent = t('settings.language', undefined, storage);
@@ -536,7 +566,7 @@ export function mountSettingsPanel(
     paint();
   };
 
-  panel.append(paletteGroup, systemRow, systemPair, cvdRow, glowRow.row, textRow.row, gridRow.row, soundRow, volumeRow, motionRow, fxRow, localeRow);
+  panel.append(paletteGroup, systemRow, systemPair, cvdRow, glowRow.row, textRow.row, gridRow.row, soundRow, volumeRow, ambientRow, motionRow, fxRow, localeRow);
 
   const root = document.createElement('div');
   root.className = 'sdq-settings-root';
@@ -568,11 +598,19 @@ export function mountSettingsPanel(
   soundToggle.addEventListener('change', () => {
     const prefs = setSoundEnabled(soundToggle.checked, storage);
     syncVolume();
+    syncAmbient();
+    ambientChanged();
     callbacks.onSoundChange?.(prefs);
   });
   volumeInput.addEventListener('input', () => {
     const prefs = setSoundVolume(Number(volumeInput.value), storage);
     syncVolume();
+    ambientChanged();
+    callbacks.onSoundChange?.(prefs);
+  });
+  ambientToggle.addEventListener('change', () => {
+    const prefs = setAmbientEnabled(ambientToggle.checked, storage);
+    ambientChanged();
     callbacks.onSoundChange?.(prefs);
   });
   volumeInput.addEventListener('change', () => playSfx('rune-drop', { storage }));

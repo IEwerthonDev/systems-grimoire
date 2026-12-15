@@ -1504,7 +1504,7 @@ export function mountPhaseNavigation(
     : null;
   /* test doubles of the canvas have no DOM root: no stage to draw on, no effects */
   if (rogueChrome) options.onRogueChrome?.(rogueChrome);
-  const vfx = blueprint?.root instanceof HTMLElement ? mountVfx({ canvas: blueprint, rogue, storage: options.storage }) : null;
+  const vfx = blueprint?.root instanceof HTMLElement ? mountVfx({ canvas: blueprint, rogue, storage: options.storage, ambient: true }) : null;
   const bossEncounter = lockedMission ? bossOf(lockedMission.id) : null;
   let bossFighting = false;
   const boss =

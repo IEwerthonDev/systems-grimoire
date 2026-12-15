@@ -17,7 +17,8 @@ interface Measure {
 async function kitBundle(): Promise<string> {
   const out = await build({
     stdin: {
-      contents: "import { RECIPES, renderSfx } from './client/src/audio/sfx-kit'; (window as any).__kit = { renderSfx, ids: Object.keys(RECIPES) };",
+      contents:
+        "import { RECIPES, renderSfx } from './client/src/audio/sfx-kit'; import { startAmbient } from './client/src/audio/ambient-kit'; (window as any).__kit = { renderSfx, startAmbient, ids: Object.keys(RECIPES) };",
       resolveDir: path.resolve(__dirname, '..'),
       loader: 'ts',
     },
@@ -137,4 +138,61 @@ test('kit de sons medido no Chromium: ninguém mudo, sem clipping, duração pre
     }
     for (const p of mixes) expect.soft(p, 'três sons juntos no volume máximo').toBeLessThanOrEqual(0.9);
   }
+});
+
+test('som ambiente medido: contínuo, abaixo dos efeitos, tenso mais forte que calmo e some ao parar', async ({ page }) => {
+  await page.setContent('<!doctype html><title>ambiente</title>');
+  await page.addScriptTag({ content: await kitBundle() });
+  const r = await page.evaluate(async () => {
+    type Voice = { setMood(m: string): void; stop(fade?: number): void };
+    const kit = (window as unknown as { __kit: { startAmbient: (ctx: BaseAudioContext, v: number, m: string) => Voice; renderSfx: (ctx: BaseAudioContext, id: string, o: { at: number; volume: number }) => void } }).__kit;
+    const rate = 24_000;
+    const windows = (data: Float32Array, from: number, to: number, size = rate / 2): number[] => {
+      const out: number[] = [];
+      for (let s = Math.floor(from * rate); s + size <= Math.floor(to * rate); s += size) {
+        let e = 0;
+        for (let i = s; i < s + size; i++) e += data[i]! * data[i]!;
+        out.push(Math.sqrt(e / size));
+      }
+      return out;
+    };
+    const render = async (mood: string): Promise<Float32Array> => {
+      const ctx = new OfflineAudioContext(1, rate * 8, rate);
+      kit.startAmbient(ctx, 1, mood);
+      return (await ctx.startRendering()).getChannelData(0);
+    };
+    const calm = await render('calm');
+    const tense = await render('tense');
+    const stopCtx = new OfflineAudioContext(1, rate * 6, rate);
+    const v = kit.startAmbient(stopCtx, 1, 'calm');
+    void stopCtx.suspend(3).then(() => {
+      v.stop(0.6);
+      void stopCtx.resume();
+    });
+    const stopped = (await stopCtx.startRendering()).getChannelData(0);
+    const drop = new OfflineAudioContext(1, rate, rate);
+    kit.renderSfx(drop, 'rune-drop', { at: 0, volume: 1 });
+    const dropData = (await drop.startRendering()).getChannelData(0);
+    const peak = (d: Float32Array) => d.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+    return {
+      calm: windows(calm, 2.5, 8),
+      tense: windows(tense, 2.5, 8),
+      calmPeak: peak(calm),
+      tensePeak: peak(tense),
+      afterStop: windows(stopped, 4, 6),
+      drop: Math.max(...windows(dropData, 0, 0.5, rate / 10)),
+    };
+  });
+  const db = (x: number) => 20 * Math.log10(Math.max(x, 1e-9));
+  const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
+  console.log(`ambiente calmo ${db(mean(r.calm)).toFixed(1)} dB (pico ${db(r.calmPeak).toFixed(1)}), tenso ${db(mean(r.tense)).toFixed(1)} dB (pico ${db(r.tensePeak).toFixed(1)}), soltar runa ${db(r.drop).toFixed(1)} dB (100 ms)`);
+  for (const series of [r.calm, r.tense]) {
+    expect(Math.min(...series)).toBeGreaterThan(0.003);
+    expect(db(Math.max(...series)) - db(Math.min(...series))).toBeLessThan(10);
+  }
+  expect(r.calmPeak).toBeLessThanOrEqual(0.1);
+  expect(r.tensePeak).toBeLessThanOrEqual(0.1);
+  expect(db(mean(r.tense))).toBeGreaterThan(db(mean(r.calm)));
+  expect(db(Math.max(...r.calm, ...r.tense))).toBeLessThan(db(r.drop) - 8);
+  expect(Math.max(...r.afterStop)).toBeLessThan(0.0005);
 });

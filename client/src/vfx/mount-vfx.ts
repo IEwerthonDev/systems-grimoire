@@ -8,6 +8,7 @@ import { createEffectsDirector, type EffectsDirector } from './effects-director'
 import { fxBus } from './fx-bus';
 import { createFxSound } from './fx-sound';
 import { sfxVolume } from '../audio/sfx';
+import { ambientMoodFor, createAmbient } from '../audio/ambient';
 import { applyMotionPreference, fxQualityChoice, isReducedMotion, MOTION_CHANGE_EVENT } from './motion';
 import { detectQuality, readQualityEnv, type FxQuality } from './quality';
 
@@ -16,6 +17,8 @@ export interface VfxOptions {
   /** Ultimato run on this canvas, if any. */
   rogue?: RogueController | null;
   storage?: Storage;
+  /** Som ambiente da sessão (calmo no desenho, tenso na horda), se o jogador ligou. */
+  ambient?: boolean;
 }
 
 export interface Vfx {
@@ -43,13 +46,20 @@ export function mountVfx(options: VfxOptions): Vfx {
     return choice === 'auto' ? detectQuality(readQualityEnv()) : choice;
   };
   let chosen = fxQualityChoice(storage);
+  const ambient = options.ambient ? createAmbient({ storage }) : null;
+  ambient?.setMood('calm');
+  const fxSound = createFxSound({ enabled: soundOn, volume: () => sfxVolume(storage) });
   const stage = createDomStage({ canvas: options.canvas, reduced });
   const director = createEffectsDirector({
     stage,
     quality: pickQuality(),
     adaptive: () => fxQualityChoice(storage) === 'auto',
     reduced,
-    sound: createFxSound({ enabled: soundOn, volume: () => sfxVolume(storage) }),
+    sound: (event) => {
+      const mood = ambient ? ambientMoodFor(event.kind) : null;
+      if (mood) ambient?.setMood(mood);
+      fxSound(event);
+    },
     onState: (state) => {
       if (typeof window !== 'undefined' && window.__GAME_STATE__) window.__GAME_STATE__.fx = state;
     },
@@ -82,6 +92,7 @@ export function mountVfx(options: VfxOptions): Vfx {
       window.removeEventListener(LOCALE_CHANGE_EVENT, onLocale);
       query?.removeEventListener?.('change', onMotion);
       offBus();
+      ambient?.destroy();
       rogueFx?.destroy();
       director.destroy();
       stage.destroy();

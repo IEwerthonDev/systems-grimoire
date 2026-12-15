@@ -135,6 +135,8 @@ export interface GameState {
     communication: number | null;
     voice: 'unsupported' | 'idle' | 'listening';
   } | null;
+  /** Som ambiente: clima pedido e se está tocando. */
+  ambient?: { mood: 'calm' | 'tense' | null; playing: boolean } | null;
   arena?: { state: 'loading' | 'live' | 'still' | 'paused'; origin: 'draft' | 'sealed' | 'sample'; missionId: string; rps: number; wounded: string[] } | null;
 }
 

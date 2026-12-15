@@ -6,6 +6,8 @@ export interface UserPreferences {
   soundEnabled: boolean;
   /** "Volume" dos sons, 0–100 (AD-172). */
   soundVolume: number;
+  /** "Som ambiente": calmo no desenho e tenso na horda; desligado de fábrica. */
+  ambientEnabled: boolean;
   /** "Reduzir movimento": null follows the system preference. */
   reduceMotion: boolean | null;
   /** "Efeitos": `auto` picks by device and steps down if frames get slow. */
@@ -32,6 +34,7 @@ export const GRID_MODES: readonly UserPreferences['grid'][] = ['visible', 'subtl
 export const DEFAULT_PREFERENCES: UserPreferences = {
   soundEnabled: true,
   soundVolume: 60,
+  ambientEnabled: false,
   reduceMotion: null,
   fxQuality: 'auto',
   palette: null,
@@ -77,6 +80,7 @@ export function loadPreferences(storage?: Storage): UserPreferences {
     return {
       soundEnabled: typeof parsed?.soundEnabled === 'boolean' ? parsed.soundEnabled : DEFAULT_PREFERENCES.soundEnabled,
       soundVolume: clampVolume(parsed?.soundVolume),
+      ambientEnabled: parsed?.ambientEnabled === true,
       reduceMotion: typeof parsed?.reduceMotion === 'boolean' ? parsed.reduceMotion : DEFAULT_PREFERENCES.reduceMotion,
       fxQuality: fxQualities.includes(parsed?.fxQuality as UserPreferences['fxQuality'])
         ? (parsed?.fxQuality as UserPreferences['fxQuality'])
@@ -118,4 +122,8 @@ export function setSoundEnabled(enabled: boolean, storage?: Storage): UserPrefer
 
 export function setSoundVolume(volume: number, storage?: Storage): UserPreferences {
   return savePreferences({ soundVolume: clampVolume(volume) }, storage);
+}
+
+export function setAmbientEnabled(enabled: boolean, storage?: Storage): UserPreferences {
+  return savePreferences({ ambientEnabled: enabled }, storage);
 }

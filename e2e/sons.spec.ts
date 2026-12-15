@@ -50,3 +50,45 @@ test('@smoke sons: abrir o Grimório vira a página; mudo e volume ficam salvos 
   await expect(page.getByTestId('settings-sound-toggle')).not.toBeChecked();
   await expect(page.getByTestId('settings-sound-volume')).toHaveValue('30');
 });
+
+test('som ambiente: desligado de fábrica e sem baixar a síntese; ligado, calmo no desenho, tenso na horda, para com a aba escondida', async ({ page }) => {
+  const chunks: string[] = [];
+  page.on('request', (r) => {
+    if (/ambient-kit/.test(r.url())) chunks.push(r.url());
+  });
+  await openLab(page);
+  await expect.poll(() => page.evaluate(() => window.__GAME_STATE__.ambient ?? null)).toEqual({ mood: 'calm', playing: false });
+  expect(chunks).toEqual([]);
+
+  await openSettings(page);
+  await expect(page.getByTestId('settings-ambient-toggle')).not.toBeChecked();
+  await page.getByTestId('settings-ambient-toggle').check();
+  await expect.poll(() => page.evaluate(() => window.__GAME_STATE__.ambient ?? null)).toEqual({ mood: 'calm', playing: true });
+  expect(chunks.length).toBe(1);
+  await page.keyboard.press('Escape');
+
+  await page.evaluate(() => {
+    const bp = (window as unknown as { __BLUEPRINT__: { setGraph(g: unknown): void; getGraph(): { simulation: unknown } } }).__BLUEPRINT__;
+    bp.setGraph({
+      nodes: [
+        { id: 'c', type: 'client_web', label: 'Web', position: { x: 40, y: 200 }, replicas: 1 },
+        { id: 'app', type: 'app_server', label: 'App Server', position: { x: 320, y: 200 }, replicas: 2 },
+      ],
+      edges: [{ id: 'e1', from: 'c', to: 'app', direction: 'forward' }],
+      simulation: bp.getGraph().simulation,
+    });
+  });
+  await page.getByTestId('sim-start').click();
+  await expect.poll(() => page.evaluate(() => window.__GAME_STATE__.ambient?.mood)).toBe('tense');
+
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect.poll(() => page.evaluate(() => window.__GAME_STATE__.ambient?.playing)).toBe(false);
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect.poll(() => page.evaluate(() => window.__GAME_STATE__.ambient?.playing)).toBe(true);
+});
