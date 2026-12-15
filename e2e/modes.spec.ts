@@ -21,16 +21,18 @@ async function fresh(page: Page, introSeen = true, ultimatoIntroShown = 0): Prom
 }
 
 async function sideBySide(page: Page, a: string, b: string, stacked: boolean): Promise<void> {
-  const ra = (await page.getByTestId(a).boundingBox())!;
-  const rb = (await page.getByTestId(b).boundingBox())!;
-  if (stacked) {
-    expect(Math.abs(ra.width - rb.width)).toBeLessThan(2);
-    expect(rb.y).toBeGreaterThan(ra.y);
-  } else {
-    expect(Math.abs(ra.y - rb.y)).toBeLessThan(2);
-    expect(Math.abs(ra.height - rb.height)).toBeLessThan(2);
-    expect(Math.abs(ra.width - rb.width)).toBeLessThan(2);
-  }
+  await expect(async () => {
+    const ra = (await page.getByTestId(a).boundingBox())!;
+    const rb = (await page.getByTestId(b).boundingBox())!;
+    if (stacked) {
+      expect(Math.abs(ra.width - rb.width)).toBeLessThan(2);
+      expect(rb.y).toBeGreaterThan(ra.y);
+    } else {
+      expect(Math.abs(ra.y - rb.y)).toBeLessThan(2);
+      expect(Math.abs(ra.height - rb.height)).toBeLessThan(2);
+      expect(Math.abs(ra.width - rb.width)).toBeLessThan(2);
+    }
+  }).toPass({ timeout: 3000 });
 }
 
 for (const size of SIZES) {
