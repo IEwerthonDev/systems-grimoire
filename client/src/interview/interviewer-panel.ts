@@ -211,7 +211,7 @@ export function mountInterviewerPanel(host: HTMLElement, opts: InterviewerPanelO
   };
   const activeOwnModel = (): OwnModel | null => opts.ownModel?.() ?? vaultModel();
   const renderOwn = (): void => {
-    ownSummary.textContent = t('mentor.own.title');
+    ownSummary.textContent = t('liveInterview.own.title');
     ownNote.textContent = t(opts.ownModel ? 'liveInterview.own.viaMentor' : 'liveInterview.own.note');
     const m = activeOwnModel();
     ownStatus.dataset.active = String(Boolean(m));
