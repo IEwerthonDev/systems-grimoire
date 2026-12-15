@@ -157,11 +157,11 @@ function injectLibraryStyles(root: HTMLElement): void {
       clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); background: var(--g-unique); position: relative; }
     .sdq-library__crest-hex::before { content: ""; position: absolute; inset: 2px; clip-path: inherit; background: var(--g-abyss); z-index: 0; }
     .sdq-library__crest-hex span { position: relative; z-index: 1; }
-    .sdq-library__crest-name { font: 700 14px var(--g-font-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sdq-library__crest-name { font: 700 14px/18px var(--g-font-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sdq-library__crest-name i { font-style: normal; font-weight: 500; color: var(--g-unique); }
     .sdq-library__crest-bar { height: 5px; margin: 3px 0; border-radius: 3px; background: var(--g-stone-hi); overflow: hidden; }
     .sdq-library__crest-bar span { display: block; height: 100%; background: var(--g-arcane); }
-    .sdq-library__crest-xp { font: 500 12px var(--g-font-mono); color: var(--g-ash); }
+    .sdq-library__crest-xp { font: 500 12px/16px var(--g-font-mono); color: var(--g-ash); }
     .sdq-library__locale { display: inline-flex; border: 1px solid var(--g-line-rune); border-radius: var(--g-r-ctl); }
     .sdq-library__locale-btn {
       min-width: var(--g-touch); min-height: var(--g-touch); padding: 0 10px; border: 0; background: none;
@@ -170,7 +170,7 @@ function injectLibraryStyles(root: HTMLElement): void {
     .sdq-library__locale-btn[aria-pressed="true"] { background: var(--g-arcane-night); color: var(--g-bone); }
     .sdq-library__titlebar { display: flex; align-items: baseline; gap: 4px 16px; flex-wrap: wrap; }
     .sdq-library__title { margin: 0; font: 700 40px/1.05 var(--g-font-display); }
-    .sdq-library__count { font: 500 14px var(--g-font-mono); color: var(--g-ash); }
+    .sdq-library__count { font: 500 14px/18px var(--g-font-mono); color: var(--g-ash); }
     .sdq-library__subtitle { margin: -16px 0 0; color: var(--g-ash); max-width: 64ch; }
     .sdq-library__resume { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .sdq-library__resume[hidden], .sdq-library__continue[hidden] { display: none; }

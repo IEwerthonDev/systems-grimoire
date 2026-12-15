@@ -21,18 +21,36 @@ async function fresh(page: Page, introSeen = true, ultimatoIntroShown = 0): Prom
 }
 
 async function sideBySide(page: Page, a: string, b: string, stacked: boolean): Promise<void> {
-  await expect(async () => {
-    const ra = (await page.getByTestId(a).boundingBox())!;
-    const rb = (await page.getByTestId(b).boundingBox())!;
-    if (stacked) {
-      expect(Math.abs(ra.width - rb.width)).toBeLessThan(2);
-      expect(rb.y).toBeGreaterThan(ra.y);
-    } else {
-      expect(Math.abs(ra.y - rb.y)).toBeLessThan(2);
-      expect(Math.abs(ra.height - rb.height)).toBeLessThan(2);
-      expect(Math.abs(ra.width - rb.width)).toBeLessThan(2);
-    }
-  }).toPass({ timeout: 3000 });
+  const ra = (await page.getByTestId(a).boundingBox())!;
+  const rb = (await page.getByTestId(b).boundingBox())!;
+  if (stacked) {
+    expect(Math.abs(ra.width - rb.width)).toBeLessThan(2);
+    expect(rb.y).toBeGreaterThan(ra.y);
+  } else {
+    expect(Math.abs(ra.y - rb.y)).toBeLessThan(2);
+    expect(Math.abs(ra.height - rb.height)).toBeLessThan(2);
+    expect(Math.abs(ra.width - rb.width)).toBeLessThan(2);
+  }
+}
+
+/** Records, every frame from the first one with the cards, where the two mode cards are (AD-180). */
+async function watchModeCards(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const frames: number[][] = [];
+    (window as unknown as { __modeFrames: number[][] }).__modeFrames = frames;
+    const t0 = performance.now();
+    const tick = (): void => {
+      const a = document.querySelector('[data-testid="library-mode-missions"]');
+      const b = document.querySelector('[data-testid="library-ultimatum"]');
+      if (a && b) {
+        const ra = a.getBoundingClientRect();
+        const rb = b.getBoundingClientRect();
+        frames.push([ra.y + window.scrollY, ra.height, rb.y + window.scrollY, rb.height]);
+      }
+      if (performance.now() - t0 < 2500) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
 }
 
 for (const size of SIZES) {
@@ -75,6 +93,31 @@ for (const size of SIZES) {
       await expect(page.getByTestId('rogue-start-wave')).toBeEnabled();
       await close.click();
       await expect(intro).toHaveCount(0);
+    });
+
+    test('Quadro: os cartões nascem alinhados e não saltam enquanto a vitrine e as fontes carregam (repetido)', async ({ page }) => {
+      await fresh(page);
+      await watchModeCards(page);
+      for (let run = 0; run < 3; run++) {
+        await page.goto('/play');
+        await expect(page.getByTestId('library-modes')).toBeVisible();
+        await expect(page.getByTestId('library-arena-caption-live')).not.toHaveText(/^\s*$/);
+        await page.waitForFunction(() => document.fonts.status === 'loaded');
+        await page.waitForTimeout(400);
+        const frames = await page.evaluate(() => (window as unknown as { __modeFrames: number[][] }).__modeFrames);
+        expect(frames.length).toBeGreaterThan(5);
+        const [y0, h0, y1, h1] = frames[0]!;
+        if (size.width >= 760) {
+          expect(Math.abs(y0! - y1!)).toBeLessThan(1);
+          expect(Math.abs(h0! - h1!)).toBeLessThan(1);
+        }
+        for (const f of frames) {
+          expect(Math.abs(f[0]! - y0!)).toBeLessThan(1);
+          expect(Math.abs(f[1]! - h0!)).toBeLessThan(1);
+          expect(Math.abs(f[2]! - y1!)).toBeLessThan(1);
+          expect(Math.abs(f[3]! - h1!)).toBeLessThan(1);
+        }
+      }
     });
 
     test('aviso: "Treinar nas Missões" volta ao Quadro e a corrida fica para retomar', async ({ page }) => {

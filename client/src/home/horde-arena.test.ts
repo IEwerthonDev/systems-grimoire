@@ -26,6 +26,10 @@ class MemoryStorage implements Storage {
   }
 }
 
+/** The caption reads as one sentence; its two lines (who and which mission, then the live wave) keep a fixed height (AD-180). */
+const captionText = (caption: HTMLElement): string =>
+  [...caption.children].map((line) => (line.textContent ?? '').trim()).filter(Boolean).join(' · ');
+
 const sample = (): ShowcaseSource => showcaseSource(emptyProgress());
 
 describe('home arena: the horde against a drawing (AD-120)', () => {
@@ -68,7 +72,7 @@ describe('home arena: the horde against a drawing (AD-120)', () => {
     expect(Number(node('app').dataset.hp)).toBeLessThan(50);
     expect(node('client').dataset.source).toBe('true');
     expect(node('client').querySelector('.sdq-arena__hp')).toBeNull();
-    expect(a.caption.textContent).toBe('Desenho de vitrine · Encurtador de links · 24.320 RPS · App Server cedendo');
+    expect(captionText(a.caption)).toBe('Desenho de vitrine · Encurtador de links · 24.320 RPS · App Server cedendo');
     expect(a.summary.textContent).toBe('Desenho de vitrine de Encurtador de links: no pico de 24.320 RPS, App Server cedendo.');
     expect(window.__GAME_STATE__.arena).toEqual({ state: 'still', origin: 'sample', missionId: 'url-shortener', rps: 24_320, wounded: ['app'] });
   });
@@ -77,7 +81,8 @@ describe('home arena: the horde against a drawing (AD-120)', () => {
     let run: (() => void) | null = null;
     const a = mount({ defer: (fn) => (run = fn) });
     expect(a.scene.dataset.state).toBe('loading');
-    expect(a.caption.textContent).toBe('Desenho de vitrine · Encurtador de links');
+    expect(captionText(a.caption)).toBe('Desenho de vitrine · Encurtador de links');
+    expect(a.caption.children).toHaveLength(2);
     expect(node('app').dataset.tone).toBe('ok');
     run!();
     expect(a.scene.dataset.state).toBe('live');
@@ -106,7 +111,7 @@ describe('home arena: the horde against a drawing (AD-120)', () => {
     expect(host.querySelectorAll('.sdq-arena__card')).toHaveLength(graph.nodes.length);
     locale = 'en';
     a.refreshLocale();
-    expect(a.caption.textContent).toMatch(/^Your drawing · URL shortener · [\d,]+ RPS · .+ giving way$/);
+    expect(captionText(a.caption)).toMatch(/^Your drawing · URL shortener · [\d,]+ RPS · .+ giving way$/);
   });
 
   it('lays the drawing out inside the scene and moves the horde toward the traffic source', () => {

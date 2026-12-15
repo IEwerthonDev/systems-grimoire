@@ -22,7 +22,8 @@ export function injectArenaStyles(): void {
     .sdq-arena__play { min-height: 56px !important; padding: 0 22px; font-size: 18px; flex-direction: column; align-items: flex-start !important; justify-content: center; gap: 0 !important; text-align: left; }
     .sdq-arena__play small { font: 600 13px/1.2 var(--g-font-body); opacity: 0.8; }
     .sdq-arena__caption { grid-area: cap; position: relative; z-index: 2; padding: 0 28px 22px; margin: 0; font: 500 13px/1.4 var(--g-font-mono); color: var(--g-ash); }
-    .sdq-arena__caption > * { white-space: nowrap; }
+    .sdq-arena__line { display: block; min-height: 1.4em; }
+    .sdq-arena__line > * { white-space: nowrap; }
     .sdq-arena__caption b { font: 700 13px var(--g-font-body); color: var(--g-bone); }
     .sdq-arena__caption .sdq-library__kind { font: 700 13px var(--g-font-body); }
     .sdq-arena__status[data-tone="hot"] { color: var(--g-hot); }

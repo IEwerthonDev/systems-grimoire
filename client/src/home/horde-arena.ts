@@ -394,7 +394,14 @@ export function mountHordeArena(options: HordeArenaOptions): HordeArena {
     const k = document.createElement('span');
     k.className = 'sdq-library__kind';
     k.textContent = kind;
-    caption.append(origin, document.createTextNode(' · '), k);
+    const head = document.createElement('span');
+    head.className = 'sdq-arena__line';
+    head.append(origin, document.createTextNode(' · '), k);
+    const live = document.createElement('span');
+    live.className = 'sdq-arena__line';
+    live.setAttribute('data-testid', 'library-arena-caption-live');
+    live.textContent = '\u00a0';
+    caption.append(head, live);
     if (frame) {
       const rps = document.createElement('span');
       rps.className = 'sdq-arena__rps';
@@ -404,7 +411,7 @@ export function mountHordeArena(options: HordeArenaOptions): HordeArena {
       status.className = 'sdq-arena__status';
       status.dataset.tone = worst ? 'hot' : 'ok';
       status.textContent = worst ? tl('home.arena.giving').replace('{node}', labelOf(worst.id)) : tl('home.arena.holding');
-      caption.append(document.createTextNode(' · '), rps, document.createTextNode(' · '), status);
+      live.replaceChildren(rps, document.createTextNode(' · '), status);
     }
     const p = peak ?? (timeline ? timeline.reduce((a, b) => (b.multiplier > a.multiplier ? b : a)) : null);
     if (p) {
