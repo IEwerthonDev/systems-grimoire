@@ -60,6 +60,19 @@ function fieldByRegex(text: string, key: string): string | null {
   return m ? unescapeLiteral(m[1]!) : null;
 }
 
+/** First JSON object in a model reply (bare, in a ```json fence or wrapped in prose); null when there is none. */
+export function parseJsonReply(text: string): Record<string, unknown> | null {
+  const trimmed = text.trim();
+  const fences = [...trimmed.matchAll(/```(?:json|JSON)?\s*([\s\S]*?)```/g)].map((m) => m[1]!.trim());
+  for (const source of [...fences, trimmed]) {
+    for (const candidate of [source, ...jsonObjectCandidates(source)]) {
+      const parsed = tryParseObject(candidate);
+      if (parsed && !Array.isArray(parsed)) return parsed as Record<string, unknown>;
+    }
+  }
+  return null;
+}
+
 /**
  * Tolerant parser for mentor replies from any provider: JSON, JSON in a ```json fence,
  * JSON wrapped in prose, a JSON string holding JSON, or broken JSON with literal "\\n".

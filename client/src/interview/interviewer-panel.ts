@@ -1,4 +1,5 @@
 import {
+  buildInterviewPrompt,
   buildInterviewQuestions,
   gradeInterviewAnswer,
   INTERVIEW_ANSWER_MAX_CHARS,
@@ -6,6 +7,7 @@ import {
   interviewBand,
   interviewFeedback,
   interviewGraph,
+  mergeInterviewAi,
   nextInterviewQuestion,
   tallyInterview,
   type ArchitectureGraph,
@@ -14,6 +16,8 @@ import {
 } from '@sdq/shared';
 import { getLocale, LOCALE_CHANGE_EVENT } from '../i18n/locale';
 import { t, tReplace } from '../i18n/t';
+import { parseJsonReply } from '../mentor/byok/own-model-mentor';
+import { mountVault, type VaultClient } from '../mentor/byok/vault-client';
 import { speechSupported, startDictation, type Dictation } from './speech';
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -25,6 +29,14 @@ export interface InterviewAnswerResult {
   missed: string[];
   feedback: string[];
   followUp?: string;
+  /** Quem afinou a nota: a IA do jogo (servidor) ou a do jogador ("Minha IA", AD-183). */
+  source?: 'server' | 'own';
+}
+
+/** A IA do jogador já destravada no cofre: o prompt vai pelo cofre, a chave nunca passa por aqui. */
+export interface OwnModel {
+  ask(prompt: string): Promise<string>;
+  model: string | null;
 }
 
 interface Asked {
@@ -51,6 +63,10 @@ export interface InterviewerPanelOptions {
   fetchImpl?: FetchLike;
   /** Pausa antes de perguntar depois de uma mudança (o jogador termina o gesto). */
   settleMs?: number;
+  /** Onde há Mentor, o cofre é o dele (um cofre só por tela): o entrevistador usa a IA destravada lá. */
+  ownModel?: () => OwnModel | null;
+  /** Cofre próprio do entrevistador ("Usar a minha IA"), montado só quando o jogador abre a seção. */
+  mountVaultFn?: typeof mountVault;
 }
 
 function injectStyles(): void {
@@ -74,6 +90,10 @@ function injectStyles(): void {
     .sdq-li__fb { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
     .sdq-li__hist { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--g-ash); }
     .sdq-li__note { font-size: 13px; }
+    .sdq-li__body { display: grid; gap: 12px; }
+    .sdq-li__own { border-top: 1px solid var(--g-line-iron); padding-top: 10px; display: grid; gap: 8px; }
+    .sdq-li__own summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--g-bone); font-weight: 600; }
+    .sdq-li__own summary:focus-visible { outline: 2px solid var(--g-arcane); outline-offset: 2px; }
   `;
   document.head.append(style);
 }
@@ -110,6 +130,7 @@ function parseServer(data: unknown, questionId: string): InterviewAnswerResult |
     missed: strings(d.missed),
     feedback: strings(d.feedback),
     ...(typeof d.followUp === 'string' && d.followUp.trim() ? { followUp: d.followUp.slice(0, 800) } : {}),
+    ...(d.mode === 'ai' ? { source: 'server' as const } : {}),
   };
 }
 
@@ -142,6 +163,29 @@ export async function gradeAnswer(
 }
 
 /**
+ * "Minha IA" no entrevistador (AD-183): o mesmo prompt do servidor vai para o modelo do jogador pelo cofre, e a resposta
+ * passa pelas mesmas regras (`mergeInterviewAi`: ±15 da nota por regras, sem marca real). Resposta vazia, erro, demora
+ * ou JSON fora do formato: vale a nota por regras.
+ */
+export async function gradeWithOwnModel(
+  opts: { problemId: string; graph: ArchitectureGraph; question: InterviewQuestion; answer: string },
+  ask: (prompt: string) => Promise<string>,
+): Promise<InterviewAnswerResult> {
+  const locale = getLocale();
+  const graph = interviewGraph(opts.problemId, opts.graph);
+  const grade = gradeInterviewAnswer(opts.question, opts.answer, graph);
+  const local: InterviewAnswerResult = { mode: 'rules', score: grade.score, hit: grade.hit, missed: grade.missed, feedback: interviewFeedback(opts.question, grade, locale) };
+  if (grade.words === 0) return local;
+  try {
+    const reply = parseJsonReply(await ask(buildInterviewPrompt({ question: opts.question, answer: opts.answer, graph, grade, locale })));
+    if (!reply) return local;
+    return { ...local, mode: 'ai', source: 'own', ...mergeInterviewAi(reply, local, locale) };
+  } catch {
+    return local;
+  }
+}
+
+/**
  * Aba Entrevistador (AD-176): o entrevistador observa o desenho e pergunta no momento certo (peça nova, gargalo ou
  * ponto único novo); o jogador responde por texto ou falando (AD-177). A nota de comunicação nunca entra na nota técnica.
  */
@@ -150,6 +194,36 @@ export function mountInterviewerPanel(host: HTMLElement, opts: InterviewerPanelO
   const root = el('section', undefined, 'live-interview', 'sdq-li');
   root.setAttribute('aria-labelledby', 'sdq-li-title');
   host.append(root);
+  const body = el('div');
+  body.className = 'sdq-li__body';
+  const own = el('details', undefined, 'live-interview-own', 'sdq-li__own');
+  const ownSummary = el('summary');
+  const ownNote = el('p', undefined, undefined, 'sdq-li__note');
+  const vaultHost = el('div');
+  const ownStatus = el('p', undefined, 'live-interview-own-status', 'sdq-li__note');
+  ownStatus.setAttribute('role', 'status');
+  own.append(ownSummary, ownNote, vaultHost, ownStatus);
+  root.append(body, own);
+  let vault: VaultClient | null = null;
+  const vaultModel = (): OwnModel | null => {
+    const v = vault;
+    return v && v.state().active ? { ask: (prompt) => v.ask(prompt), model: v.state().model } : null;
+  };
+  const activeOwnModel = (): OwnModel | null => opts.ownModel?.() ?? vaultModel();
+  const renderOwn = (): void => {
+    ownSummary.textContent = t('mentor.own.title');
+    ownNote.textContent = t(opts.ownModel ? 'liveInterview.own.viaMentor' : 'liveInterview.own.note');
+    const m = activeOwnModel();
+    ownStatus.dataset.active = String(Boolean(m));
+    ownStatus.textContent = m ? `${t('mentor.own.active')}: ${m.model ?? ''}` : vault?.state().locked ? t('mentor.own.locked') : t('liveInterview.own.inactive');
+    publish();
+  };
+  own.addEventListener('toggle', () => {
+    if (!own.open || vault || opts.ownModel) return;
+    vault = (opts.mountVaultFn ?? mountVault)(vaultHost, { locale: getLocale() === 'en' ? 'en' : 'pt-BR' });
+    vault.onState(renderOwn);
+    renderOwn();
+  });
   const fetchImpl = opts.fetchImpl ?? ((input: string, init?: RequestInit) => fetch(input, init));
   const voiceOk = speechSupported();
   let active = false;
@@ -174,7 +248,8 @@ export function mountInterviewerPanel(host: HTMLElement, opts: InterviewerPanelO
     window.__GAME_STATE__.liveInterview = {
       active,
       current: current?.id ?? null,
-      asked: asked.map((a) => ({ id: a.question.id, topic: a.question.topic, score: a.result?.score ?? null, mode: a.result?.mode ?? null })),
+      asked: asked.map((a) => ({ id: a.question.id, topic: a.question.topic, score: a.result?.score ?? null, mode: a.result?.mode ?? null, ...(a.result?.source ? { source: a.result.source } : {}) })),
+      ownModel: activeOwnModel() !== null,
       communication: tally().score,
       voice: !voiceOk ? 'unsupported' : listening ? 'listening' : 'idle',
     };
@@ -217,7 +292,9 @@ export function mountInterviewerPanel(host: HTMLElement, opts: InterviewerPanelO
     entry.answer = answer.slice(0, INTERVIEW_ANSWER_MAX_CHARS);
     grading = true;
     render();
-    void gradeAnswer({ problemId: opts.problemId, graph: opts.getGraph(), question: q, answer: entry.answer }, fetchImpl).then((result) => {
+    const input = { problemId: opts.problemId, graph: opts.getGraph(), question: q, answer: entry.answer };
+    const mine = activeOwnModel();
+    void (mine ? gradeWithOwnModel(input, (prompt) => mine.ask(prompt)) : gradeAnswer(input, fetchImpl)).then((result) => {
       grading = false;
       entry.result = result;
       current = null;
@@ -249,7 +326,8 @@ export function mountInterviewerPanel(host: HTMLElement, opts: InterviewerPanelO
 
   function render(): void {
     const locale = getLocale();
-    root.replaceChildren();
+    body.replaceChildren();
+    const root = body;
     const title = el('h3', t('liveInterview.title'));
     title.id = 'sdq-li-title';
     root.append(title);
@@ -369,7 +447,7 @@ export function mountInterviewerPanel(host: HTMLElement, opts: InterviewerPanelO
     for (const line of r.feedback) fb.append(el('li', line));
     box.append(fb);
     if (r.followUp) box.append(el('p', tReplace('liveInterview.followUp', { q: r.followUp }), 'live-interview-followup'));
-    box.append(el('p', t(r.mode === 'ai' ? 'liveInterview.mode.ai' : 'liveInterview.mode.rules'), 'live-interview-mode', 'sdq-li__note'));
+    box.append(el('p', t(r.mode === 'ai' ? (r.source === 'own' ? 'liveInterview.mode.own' : 'liveInterview.mode.ai') : 'liveInterview.mode.rules'), 'live-interview-mode', 'sdq-li__note'));
     return box;
   }
 
@@ -392,9 +470,14 @@ export function mountInterviewerPanel(host: HTMLElement, opts: InterviewerPanelO
     render();
   }
 
-  const onLocale = (): void => render();
+  const onLocale = (): void => {
+    vault?.setLocale(getLocale() === 'en' ? 'en' : 'pt-BR');
+    renderOwn();
+    render();
+  };
   window.addEventListener(LOCALE_CHANGE_EVENT, onLocale);
   render();
+  renderOwn();
 
   return {
     root,
@@ -410,6 +493,7 @@ export function mountInterviewerPanel(host: HTMLElement, opts: InterviewerPanelO
       if (timer) clearTimeout(timer);
       stopListening();
       window.removeEventListener(LOCALE_CHANGE_EVENT, onLocale);
+      vault?.destroy();
       root.remove();
       if (typeof window !== 'undefined' && window.__GAME_STATE__) window.__GAME_STATE__.liveInterview = null;
     },

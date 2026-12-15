@@ -15,4 +15,4 @@ export {
   type InterviewTally,
   type InterviewTopic,
 } from './interview';
-export { buildInterviewPrompt, clampInterviewAiScore, INTERVIEW_AI_RANGE } from './interview-prompt';
+export { buildInterviewPrompt, clampInterviewAiScore, INTERVIEW_AI_RANGE, mergeInterviewAi } from './interview-prompt';

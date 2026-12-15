@@ -1,13 +1,12 @@
 import {
   buildInterviewPrompt,
   buildInterviewQuestions,
-  clampInterviewAiScore,
   gradeInterviewAnswer,
   INTERVIEW_ANSWER_MAX_CHARS,
   interviewFeedback,
   interviewGraph,
   isShareableProblemId,
-  neutralizeRealBrands,
+  mergeInterviewAi,
   type ArchitectureGraph,
   type InterviewGrade,
   type Locale,
@@ -97,16 +96,7 @@ export async function handleInterviewRequest(options: {
         'AI interviewer',
       ),
     );
-    const clean = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? neutralizeRealBrands(v.trim().slice(0, 800), locale) : null);
-    const feedback = clean(json.feedback);
-    const followUp = clean(json.followUp);
-    const body: InterviewResult = {
-      ...rules,
-      mode: 'ai',
-      score: clampInterviewAiScore(json.score, grade.score),
-      feedback: feedback ? [feedback] : rules.feedback,
-      ...(followUp ? { followUp } : {}),
-    };
+    const body: InterviewResult = { ...rules, mode: 'ai', ...mergeInterviewAi(json, rules, locale) };
     return { status: 200, headers: { 'X-Mentor-Mode': 'ai' }, body: { ...body } };
   } catch (err) {
     if (!(err instanceof BusyError)) logRouteError('POST /api/mentor (interview AI)', err);

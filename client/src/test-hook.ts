@@ -129,7 +129,9 @@ export interface GameState {
   liveInterview?: {
     active: boolean;
     current: string | null;
-    asked: Array<{ id: string; topic: string; score: number | null; mode: 'ai' | 'rules' | null }>;
+    asked: Array<{ id: string; topic: string; score: number | null; mode: 'ai' | 'rules' | null; source?: 'server' | 'own' | null }>;
+    /** A IA do jogador está destravada e é ela que afina as notas (AD-183). */
+    ownModel?: boolean;
     communication: number | null;
     voice: 'unsupported' | 'idle' | 'listening';
   } | null;

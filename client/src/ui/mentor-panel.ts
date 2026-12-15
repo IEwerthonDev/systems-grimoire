@@ -23,6 +23,8 @@ export interface MentorPanel {
   setVisible(visible: boolean): void;
   /** Same route as the action buttons: the player's own model when the vault is active (AD-042). */
   ask(input: MentorInput): Promise<MentorResult>;
+  /** O modelo do jogador quando o cofre está destravado (o entrevistador usa o mesmo, AD-183). */
+  ownModel(): { ask(prompt: string): Promise<string>; model: string | null } | null;
   destroy(): void;
 }
 
@@ -460,6 +462,7 @@ export function mountMentorPanel(
     close,
     isOpen: () => !root.classList.contains('sdq-mentor--collapsed') && !root.hidden,
     ask: (input) => run(input),
+    ownModel: () => (ownActive() ? { ask: (prompt: string) => vault.ask(prompt), model: vault.state().model } : null),
     setVisible(visible: boolean) {
       root.hidden = !visible;
       fab.hidden = !visible || !root.classList.contains('sdq-mentor--collapsed');

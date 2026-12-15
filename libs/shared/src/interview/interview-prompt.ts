@@ -1,4 +1,4 @@
-import { realBrandsInstruction } from '../i18n/real-brands';
+import { neutralizeRealBrands, realBrandsInstruction } from '../i18n/real-brands';
 import type { ArchitectureGraph } from '../schema/architecture-graph';
 import type { Locale } from '../schema/problem';
 import { mentorNodeNames } from '../mentor/mentor-prompt';
@@ -45,4 +45,20 @@ export function clampInterviewAiScore(ai: unknown, rules: number): number {
   const lo = Math.max(0, rules - INTERVIEW_AI_RANGE);
   const hi = Math.min(100, rules + INTERVIEW_AI_RANGE);
   return Math.round(Math.min(hi, Math.max(lo, ai)));
+}
+
+/**
+ * O que a IA devolveu vira o resultado da resposta com as mesmas regras no servidor e na IA do jogador (AD-183): nota
+ * presa a ±15 da de regras, retorno e pergunta seguinte cortados em 800 caracteres e sem marca real (AD-166). Sem retorno
+ * válido, fica o das regras.
+ */
+export function mergeInterviewAi(
+  ai: { score?: unknown; feedback?: unknown; followUp?: unknown } | null | undefined,
+  rules: { score: number; feedback: string[] },
+  locale: Locale,
+): { score: number; feedback: string[]; followUp?: string } {
+  const clean = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? neutralizeRealBrands(v.trim().slice(0, 800), locale) : null);
+  const feedback = clean(ai?.feedback);
+  const followUp = clean(ai?.followUp);
+  return { score: clampInterviewAiScore(ai?.score, rules.score), feedback: feedback ? [feedback] : rules.feedback, ...(followUp ? { followUp } : {}) };
 }

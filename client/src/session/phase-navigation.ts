@@ -1193,6 +1193,7 @@ export function mountPhaseNavigation(
     : mountInterviewerPanel(shell, {
         problemId,
         getGraph,
+        ...(mentorPanel ? { ownModel: () => mentorPanel?.ownModel() ?? null } : {}),
         onQuestion: () => {
           const layout = canvasLayoutRef.current;
           if (!layout) return;
