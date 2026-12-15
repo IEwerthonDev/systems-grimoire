@@ -69,11 +69,24 @@ function download(url: string, name: string): void {
 
 let lastUrl: string | null = null;
 
+/**
+ * O navegador grava vídeo de canvas? Sem MediaRecorder (o WebKit do Playwright no Linux, Safari antigo) ou sem
+ * `captureStream`, o clique diz isso na hora, sem baixar o módulo do vídeo.
+ */
+export function canRecordVideo(): boolean {
+  return typeof MediaRecorder !== 'undefined' && typeof HTMLCanvasElement !== 'undefined' && typeof HTMLCanvasElement.prototype.captureStream === 'function';
+}
+
 export function startVideoExport(button: HTMLButtonElement | null, opts: VideoButtonOptions): void {
   if (button?.getAttribute('aria-busy') === 'true') return;
   const graph = opts.getGraph();
   if (graph.nodes.length === 0) {
     notice(opts.host, t('video.empty'), 'video-export-empty');
+    return;
+  }
+  if (!canRecordVideo()) {
+    setState({ status: 'unsupported', bytes: 0, mimeType: '', durationMs: 0 });
+    notice(opts.host, t('video.unsupported'), 'video-export-failed');
     return;
   }
   opts.beforeStart?.();
@@ -102,7 +115,7 @@ export function startVideoExport(button: HTMLButtonElement | null, opts: VideoBu
         again.textContent = t('video.download');
         notice(opts.host, tReplace('video.ready', { seconds: Math.round(result.durationMs / 1000), format: result.extension.toUpperCase() }), 'video-export-ready', again);
       } catch (error) {
-        setState({ status: 'failed', bytes: 0, mimeType: '', durationMs: 0 });
+        setState({ status: error instanceof VideoUnsupportedError ? 'unsupported' : 'failed', bytes: 0, mimeType: '', durationMs: 0 });
         notice(opts.host, t(error instanceof VideoUnsupportedError ? 'video.unsupported' : 'video.failed'), 'video-export-failed');
       }
     })

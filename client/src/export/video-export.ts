@@ -34,8 +34,11 @@ export interface VideoResult {
 
 export class VideoUnsupportedError extends Error {}
 
-/** MP4 só com H.264 (o que toda rede aceita; VP9 dentro de MP4 não toca em todo lugar); senão WebM. */
-const MIME_CANDIDATES = ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1.4D401F', 'video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+/**
+ * MP4 só com H.264 (o que toda rede aceita; VP9 dentro de MP4 não toca em todo lugar); senão WebM; `video/mp4` sem codec
+ * por último, para o Safari, que grava só MP4 (H.264 de fábrica) e pode recusar o perfil escrito por extenso.
+ */
+const MIME_CANDIDATES = ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1.4D401F', 'video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
 
 export function pickVideoMime(isSupported: (mime: string) => boolean): string | null {
   return MIME_CANDIDATES.find((m) => isSupported(m)) ?? null;

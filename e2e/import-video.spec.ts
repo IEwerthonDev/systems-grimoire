@@ -83,6 +83,7 @@ test('YAML quebrado mostra a linha e não deixa montar', async ({ page }) => {
 
 test('Vídeo vertical gera um arquivo de vídeo com duração', async ({ page }) => {
   test.setTimeout(120_000);
+  test.skip(!(await page.evaluate(() => typeof MediaRecorder !== 'undefined')), 'navegador sem MediaRecorder: coberto pelo teste do aviso');
   await page.evaluate(() =>
     (window as unknown as { __BLUEPRINT__: { setGraph(g: unknown): void; getGraph(): { simulation: unknown } } }).__BLUEPRINT__.setGraph({
       nodes: [
@@ -137,4 +138,23 @@ test('Vídeo vertical gera um arquivo de vídeo com duração', async ({ page })
   );
   expect(seconds.duration).toBeGreaterThan(0);
   expect([seconds.width, seconds.height]).toEqual([1080, 1920]);
+});
+
+test('sem MediaRecorder (WebKit do Linux, Safari antigo) o clique diz que este navegador não grava vídeo, sem falhar calado', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'MediaRecorder', { value: undefined, configurable: true });
+  });
+  await page.goto('/play');
+  await page.getByTestId('library-sandbox-cta').click();
+  await page.evaluate(() =>
+    (window as unknown as { __BLUEPRINT__: { setGraph(g: unknown): void } }).__BLUEPRINT__.setGraph({
+      nodes: [{ id: 'app', type: 'app_server', label: 'API', position: { x: 0, y: 0 }, replicas: 1 }],
+      edges: [],
+    }),
+  );
+  await page.getByTestId('canvas-more').click();
+  await page.getByTestId('video-export').click();
+  await expect(page.getByTestId('video-export-failed')).toContainText('não grava vídeo do canvas');
+  expect(await page.evaluate(() => window.__GAME_STATE__.videoExport?.status)).toBe('unsupported');
+  await expect(page.getByTestId('video-export')).not.toHaveAttribute('aria-busy', 'true');
 });

@@ -19,6 +19,7 @@ describe('vídeo vertical: formato e conteúdo (AD-175)', () => {
   it('MP4 só com H.264; sem ele, WebM; sem nenhum, null', () => {
     expect(pickVideoMime((m) => m.startsWith('video/mp4;codecs=avc1') || m.startsWith('video/webm'))).toBe('video/mp4;codecs=avc1.42E01E');
     expect(pickVideoMime((m) => m === 'video/mp4' || m.startsWith('video/webm'))).toBe('video/webm;codecs=vp9');
+    expect(pickVideoMime((m) => m === 'video/mp4')).toBe('video/mp4');
     expect(pickVideoMime(() => false)).toBeNull();
   });
 
