@@ -13,6 +13,13 @@ export function duelPath(slug: string): string {
   return `/duelo/${encodeURIComponent(slug)}`;
 }
 
+/** Prévia PNG do duelo (AD-182); versão na URL pelo mesmo motivo do `imagePath`. */
+export const DUEL_IMAGE_VERSION = 1;
+
+export function duelImagePath(slug: string): string {
+  return `/duelo/${encodeURIComponent(slug)}/og-v${DUEL_IMAGE_VERSION}.png`;
+}
+
 /** Onde o app abre o duelo para o segundo jogador. */
 export function duelPlayPath(slug: string): string {
   return `/play?duel=${encodeURIComponent(slug)}`;
@@ -115,8 +122,9 @@ export function renderNotFoundPage(lang: 'pt-BR' | 'en'): string {
 }
 
 /**
- * HTML de `/duelo/<slug>` (AD-179): metas com a nota de quem desafiou e a imagem geral do jogo (a prévia não desenha
- * as runas do desafiante: seria entregar a resposta), e o mesmo `/share-open.js` leva o navegador a `/play?duel=<slug>`.
+ * HTML de `/duelo/<slug>` (AD-179): metas com a nota de quem desafiou e a prévia própria do duelo (AD-182: missão, nota a
+ * bater e apelido, sem as runas do desafiante, que seriam a resposta), e o mesmo `/share-open.js` leva o navegador a
+ * `/play?duel=<slug>`.
  */
 export function renderDuelPage(duel: StoredDuel, slug: string, origin: string): string {
   const lang = duel.lang;
@@ -130,7 +138,7 @@ export function renderDuelPage(duel: StoredDuel, slug: string, origin: string): 
     ? `${who} scored ${c.score}/100 on ${mission} (US$ ${nf.format(c.costUsd)}/month, p99 ${nf.format(c.p99Ms)} ms, ${c.stars}/${c.starsTotal} stars). Can you design it better?`
     : `${who} fez ${c.score}/100 na ${mission} (US$ ${nf.format(c.costUsd)}/mês, p99 ${nf.format(c.p99Ms)} ms, ${c.stars}/${c.starsTotal} estrelas). Você desenha melhor?`;
   const url = `${origin}${duelPath(slug)}`;
-  const image = `${origin}/${en ? 'og-image-en.png' : 'og-image.png'}`;
+  const image = `${origin}${duelImagePath(slug)}`;
   const open = duelPlayPath(slug);
   const cta = en ? 'Accept the duel' : 'Aceitar o duelo';
   const metas: Array<[string, string, string]> = [
@@ -141,6 +149,11 @@ export function renderDuelPage(duel: StoredDuel, slug: string, origin: string): 
     ['property', 'og:description', description],
     ['property', 'og:url', url],
     ['property', 'og:image', image],
+    ['property', 'og:image:secure_url', image],
+    ['property', 'og:image:type', 'image/png'],
+    ['property', 'og:image:width', '1200'],
+    ['property', 'og:image:height', '630'],
+    ['property', 'og:image:alt', description],
     ['property', 'og:locale', en ? 'en_US' : 'pt_BR'],
     ['name', 'twitter:card', 'summary_large_image'],
     ['name', 'twitter:title', title],

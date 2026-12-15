@@ -194,7 +194,7 @@ const COPY = {
 
 export const BRAND_NAME = 'Systems Grimoire';
 
-function text(
+export function text(
   raw: string,
   x: number,
   y: number,
@@ -210,7 +210,7 @@ function text(
 }
 
 /** Maior corpo da lista em que o texto cabe inteiro; senão o menor, com reticências. */
-function fitSize(raw: string, font: FontRole, sizes: readonly number[], maxWidth: number): number {
+export function fitSize(raw: string, font: FontRole, sizes: readonly number[], maxWidth: number): number {
   const clean = sanitizeForFont(raw, font).trim();
   return sizes.find((s) => measureText(clean, font, s) <= maxWidth) ?? sizes[sizes.length - 1]!;
 }
@@ -474,8 +474,12 @@ function curve(a: CardGlyph, b: CardGlyph): CardLink {
 
 /** Céu de estrelas do lado do desenho, com a semente do próprio desenho: o mesmo link, o mesmo céu. */
 function starfield(design: SharedDesign): CardStar[] {
-  const seed = hash32(`${design.problemId}|${design.title ?? ''}|${design.graph.nodes.map((n) => n.id).join(',')}`);
-  const next = rng(seed);
+  return starfieldFrom(`${design.problemId}|${design.title ?? ''}|${design.graph.nodes.map((n) => n.id).join(',')}`);
+}
+
+/** O céu de estrelas da direita, determinístico pela semente. */
+export function starfieldFrom(key: string): CardStar[] {
+  const next = rng(hash32(key));
   const stars: CardStar[] = [];
   const foot = CARD_ZONES.footer;
   while (stars.length < 90) {
@@ -496,9 +500,9 @@ export function sealInnerWidth(radius: number): number {
   return (radius - 10) * Math.sqrt(3) - 16;
 }
 
-const TONE_COLOR: Record<SealTone, string> = { pass: CARD_COLORS.ok, partial: CARD_COLORS.warn, fail: CARD_COLORS.hot };
+export const TONE_COLOR: Record<SealTone, string> = { pass: CARD_COLORS.ok, partial: CARD_COLORS.warn, fail: CARD_COLORS.hot };
 
-function toneOf(verdict: ShareVerdict): SealTone {
+export function toneOf(verdict: ShareVerdict): SealTone {
   if (verdict.kind === 'mission') return verdict.status === 'PASS' ? 'pass' : verdict.status === 'PARTIAL' ? 'partial' : 'fail';
   if (verdict.blockers > 0) return 'fail';
   return verdict.majors > 0 ? 'partial' : 'pass';

@@ -3,6 +3,8 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { DUEL_MAX_RESPONSES, MISSION_FIXTURES, SANDBOX_PROBLEM_ID } from '@sdq/shared';
 import { createRateLimiter } from '../platform/rate-limit';
 import { InMemoryShareStore, KvShareStore, type ShareKvClient } from '../share/store';
+import { layoutDuelCard } from '../share/card-duel';
+import { renderCardSvg } from '../share/card-svg';
 import { createShareRoute } from './api-share';
 
 interface FakeRes {
@@ -104,7 +106,8 @@ describe('duelo assíncrono (AD-178, AD-179)', () => {
     const html = String(page.body);
     expect(html).toContain('<meta property="og:title" content="Duel: ');
     expect(html).toContain('Ana &lt;b&gt; scored 100/100');
-    expect(html).toContain('/og-image-en.png');
+    expect(html).toContain(`<meta property="og:image" content="https://systems-grimoire.vercel.app/duelo/${slug}/og-v1.png">`);
+    expect(html).toContain('<meta property="og:image:width" content="1200">');
     expect(html).toContain(`<meta name="sg-open" content="/play?duel=${slug}">`);
     expect(html).not.toContain('og-v3');
     expect((await call(route, { method: 'GET', query: { duel: 'AAAAAAAA', view: 'duel-page' } })).statusCode).toBe(404);
@@ -226,6 +229,47 @@ describe('duelo assíncrono (AD-178, AD-179)', () => {
       expect(marks.length).toBeGreaterThanOrEqual(4);
       expect(marks.join()).not.toMatch(/2\.2\.2\.2|player-/);
       for (const k of marks) expect(ttl.get(k)).toBeGreaterThan(30 * 24 * 3600);
+    });
+  });
+
+  describe('prévia PNG do duelo (AD-182)', () => {
+    it('a rota devolve um PNG 1200×630 com cache longo; duelo que não existe é 404', async () => {
+      const { route } = setup();
+      const { slug } = (await call(route, { method: 'POST', query: { duel: 'new' }, body: { v: 1, problemId: 'url-shortener', graph: great, name: 'Ana' } })).body as Created;
+      const img = await call(route, { method: 'GET', query: { duel: slug, view: 'duel-image' } });
+      expect(img.statusCode).toBe(200);
+      expect(img.headers['content-type']).toBe('image/png');
+      expect(img.headers['cache-control']).toContain('immutable');
+      const png = img.body as Buffer;
+      expect([...png.subarray(1, 4)].map((b) => String.fromCharCode(b)).join('')).toBe('PNG');
+      expect(png.readUInt32BE(16)).toBe(1200);
+      expect(png.readUInt32BE(20)).toBe(630);
+      expect((await call(route, { method: 'GET', query: { duel: 'AAAAAAAA', view: 'duel-image' } })).statusCode).toBe(404);
+    });
+
+    it('mostra missão, nota a bater e apelido, sem nenhuma runa, seta ou rótulo do desenho do desafiante (PT e EN)', async () => {
+      const { route, store } = setup();
+      const { slug } = (await call(route, { method: 'POST', query: { duel: 'new' }, body: { v: 1, problemId: 'url-shortener', graph: great, name: 'Ana' } })).body as Created;
+      const stored = (await store.getDuel(slug))!;
+      const pt = layoutDuelCard(stored, slug);
+      const words = pt.texts.map((t) => t.text);
+      expect(words).toContain('Duelo');
+      expect(words).toContain('Nota a bater');
+      expect(words).toContain(String(stored.challenger.score));
+      expect(words.some((w) => w.startsWith('Ana · 3/3 estrelas'))).toBe(true);
+      expect(words.some((w) => /Encurtador/.test(w))).toBe(true);
+      expect(pt.glyphs).toHaveLength(0);
+      expect(pt.links).toHaveLength(0);
+      const svg = renderCardSvg(pt);
+      expect(svg).not.toMatch(/rune-/);
+      for (const n of great.nodes) if (n.label.length > 3) expect(svg).not.toContain(n.label);
+      const en = layoutDuelCard({ ...stored, lang: 'en' }, slug).texts.map((t) => t.text);
+      expect(en).toContain('Score to beat');
+      expect(en).toContain('Can you design it better?');
+      for (const t of pt.texts) {
+        expect(t.size).toBeGreaterThanOrEqual(30);
+        expect(t.x - (t.anchor === 'middle' ? t.width / 2 : t.anchor === 'end' ? t.width : 0)).toBeGreaterThanOrEqual(16);
+      }
     });
   });
 });

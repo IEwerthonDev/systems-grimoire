@@ -23,6 +23,7 @@ import { clientIp } from '../platform/client-ip';
 import { layoutShareCard } from './card-layout';
 import { renderCardPng, type CardAssets } from './card-png';
 import { renderCardSvg } from './card-svg';
+import { layoutDuelCard } from './card-duel';
 import { duelPath, pagePath, renderDuelPage, renderNotFoundPage, renderSharePage } from './page';
 import { contentHash, type ShareStore, type StoredShare } from './store';
 
@@ -235,6 +236,11 @@ async function handleDuelRequest(method: string, duel: string, req: ShareRequest
     if (first(req.query.view) === 'duel-page') {
       if (!stored) return { status: 404, kind: 'html', headers: { 'Content-Type': 'text/html; charset=utf-8' }, body: renderNotFoundPage(langOf(req.headers)) };
       return { status: 200, kind: 'html', headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': IMMUTABLE }, body: renderDuelPage(stored, duel, origin) };
+    }
+    if (first(req.query.view) === 'duel-image') {
+      if (!stored) return json(404, { error: 'Not found', message: 'No duel with this slug' }, NO_STORE);
+      const png = await renderCardPng(renderCardSvg(layoutDuelCard(stored, duel)), deps.assets());
+      return { status: 200, kind: 'png', headers: { 'Content-Type': 'image/png', 'Cache-Control': IMMUTABLE }, body: png };
     }
     if (!stored) return json(404, { error: 'Not found', message: 'No duel with this slug' }, NO_STORE);
     if (method === 'POST') {
