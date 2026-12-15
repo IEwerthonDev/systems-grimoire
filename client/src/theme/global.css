@@ -3,7 +3,7 @@
 :root {
   /* Grimório arcano v2 (docs/design/DESIGN.md §A). As cores --g-* vêm de palettes.css (AD-144). */
   --g-font-display: 'Grenze Gotisch', 'Grenze Fallback', 'Grenze Fallback Noto', Georgia, serif;
-  --g-font-body: 'Alegreya Sans', 'Alegreya Fallback', 'Segoe UI', system-ui, sans-serif;
+  --g-font-body: 'Alegreya Sans', 'Alegreya Fallback', 'Alegreya Fallback DejaVu', 'Segoe UI', system-ui, sans-serif;
   --g-font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
   --g-s1: 4px;
   --g-s2: 8px;

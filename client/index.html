@@ -143,10 +143,20 @@
       @font-face {
         font-family: 'Alegreya Fallback';
         font-weight: 400 700;
-        src: local('Arial'), local('ArialMT'), local('Roboto'), local('Roboto-Regular');
+        src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('LiberationSans'), local('Roboto'), local('Roboto-Regular');
         size-adjust: 86.8%;
         ascent-override: 103.7%;
         descent-override: 34.6%;
+        line-gap-override: 0%;
+      }
+      /* Linux sem Arial nem Roboto: DejaVu Sans na largura do Alegreya (sem isso o texto quebra em mais linhas até o woff2 chegar e a página pula). */
+      @font-face {
+        font-family: 'Alegreya Fallback DejaVu';
+        font-weight: 400 700;
+        src: local('DejaVu Sans'), local('DejaVuSans');
+        size-adjust: 74.2%;
+        ascent-override: 121.3%;
+        descent-override: 40.4%;
         line-gap-override: 0%;
       }
       /* Georgia/Noto Serif no tamanho do Grenze 700 (largura média e ascendente/descendente) até o woff2 chegar. */
