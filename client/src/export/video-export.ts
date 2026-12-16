@@ -103,7 +103,10 @@ function readTheme(): VideoTheme {
  * Grava o vídeo em tempo real (AD-175): MediaRecorder sobre o `captureStream` de um canvas fora da tela,
  * redesenhado por temporizador (rAF para em aba escondida). A duração é o relógio entre o início e o fim da gravação.
  */
-export async function recordDesignVideo(req: VideoRequest, onProgress: (pct: number) => void = () => undefined): Promise<VideoResult> {
+/** A gravação foi cancelada (o jogador saiu do canvas): nada baixa. */
+export class VideoCancelledError extends Error {}
+
+export async function recordDesignVideo(req: VideoRequest, onProgress: (pct: number) => void = () => undefined, signal?: AbortSignal): Promise<VideoResult> {
   const canvas = document.createElement('canvas');
   if (typeof MediaRecorder === 'undefined' || typeof canvas.captureStream !== 'function') throw new VideoUnsupportedError();
   const mimeType = pickVideoMime((m) => MediaRecorder.isTypeSupported(m));
@@ -139,6 +142,7 @@ export async function recordDesignVideo(req: VideoRequest, onProgress: (pct: num
     const started = performance.now();
     await new Promise<void>((resolve) => {
       const tick = (): void => {
+        if (signal?.aborted) return resolve();
         const elapsed = performance.now() - started;
         drawVideoFrame(ctx, script, frameAt(script, elapsed), theme, texts);
         onProgress(Math.min(99, Math.round((elapsed / script.durationMs) * 100)));
@@ -151,6 +155,7 @@ export async function recordDesignVideo(req: VideoRequest, onProgress: (pct: num
     recorder.stop();
     await stopped;
     stream.getTracks().forEach((track) => track.stop());
+    if (signal?.aborted) throw new VideoCancelledError();
     const type = mimeType.split(';')[0]!;
     onProgress(100);
     return { blob: new Blob(chunks, { type }), mimeType: type, extension: type === 'video/mp4' ? 'mp4' : 'webm', durationMs };

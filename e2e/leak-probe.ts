@@ -47,7 +47,12 @@ export function snapshot(page: Page): Promise<LeakSnapshot> {
   return page.evaluate((fxSelector) => {
     const probe = (window as unknown as { __LEAK__: { intervals: Set<number>; raf: number } }).__LEAK__;
     const state = window.__GAME_STATE__;
-    const graph = window.__SDQ_E2E__?.getGraph();
+    let graph: ReturnType<NonNullable<typeof window.__SDQ_E2E__>['getGraph']> | undefined;
+    try {
+      graph = window.__SDQ_E2E__?.getGraph();
+    } catch {
+      graph = undefined;
+    }
     return {
       intervals: probe.intervals.size,
       raf: probe.raf,

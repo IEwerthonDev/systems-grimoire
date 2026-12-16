@@ -140,7 +140,7 @@ import { t, tReplace } from '../i18n/t';
 import { wireShareButton } from '../share/share-button';
 import { mountInterviewerPanel, type InterviewerPanel } from '../interview/interviewer-panel';
 import { createDuelButton, createDuelSendButton, openDuelChallenge, openDuelSend, type DuelInvite } from '../duel/duel-actions';
-import { createImportButton, createVideoButton, openImportDialog, startVideoExport, type ImportButtonOptions, type VideoButtonOptions } from '../export/studio-actions';
+import { cancelVideoExport, createImportButton, createVideoButton, openImportDialog, startVideoExport, type ImportButtonOptions, type VideoButtonOptions } from '../export/studio-actions';
 import { bindAbandonTracking, track } from '../analytics/track';
 import {
   advancePhase,
@@ -2676,6 +2676,7 @@ export function mountPhaseNavigation(
     destroy: () => {
       if (destroyed) return;
       destroyed = true;
+      cancelVideoExport();
       document.removeEventListener(PALETTE_DROP_EVENT, onLockedDrop, true);
       if (rogue) blueprint?.setDeleteGuard?.(null);
       unsubscribeRogueLocks?.();

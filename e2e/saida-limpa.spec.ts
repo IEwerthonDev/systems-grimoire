@@ -147,3 +147,28 @@ test('voltar da landing para o jogo depois de sair no meio da horda abre o Quadr
   expect(s.running).toBe(false);
   expect(s.fxNodes).toBe(0);
 });
+
+test('vídeo vertical gravando: sair do Laboratório no meio cancela a gravação, nada baixa nem avisa depois no Quadro', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seed(page);
+  await installLeakProbe(page);
+  await page.goto('/play');
+  await page.getByTestId('library-sandbox-cta').click();
+  await expect.poll(() => page.evaluate(() => window.__GAME_STATE__.phase)).toBe('canvas');
+  test.skip(!(await page.evaluate(() => typeof MediaRecorder !== 'undefined')), 'navegador sem MediaRecorder');
+  await page.evaluate((g) => window.__SDQ_E2E__!.setGraph(g), MISSION_FIXTURES['url-shortener/bad']!);
+  const downloads: string[] = [];
+  page.on('download', (d) => downloads.push(d.suggestedFilename()));
+  await page.getByTestId('canvas-more').click();
+  await page.getByTestId('video-export').click();
+  await expect.poll(() => page.evaluate(() => window.__GAME_STATE__.videoExport?.status ?? null)).toBe('recording');
+  await leave(page, 'inicio');
+  await expect.poll(() => page.evaluate(() => window.__GAME_STATE__.videoExport?.status ?? null)).toBe('cancelled');
+  /* a gravação dura 12 s: espera passar do fim dela */
+  await quiet(page, 13_000);
+  expect(downloads).toEqual([]);
+  expect(await page.evaluate(() => window.__GAME_STATE__.videoExport?.status ?? null)).toBe('cancelled');
+  await expect(page.locator('[data-testid="video-export-ready"], [data-testid="video-export-failed"]')).toHaveCount(0);
+  expect(await page.locator('canvas[aria-hidden="true"]').count()).toBe(0);
+});

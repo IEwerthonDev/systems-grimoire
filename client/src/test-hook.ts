@@ -115,7 +115,7 @@ export interface GameState {
   /** Convite "me segue no X" (AD-127). */
   followX?: { open: boolean; reason: string } | null;
   /** Vídeo vertical do desenho (AD-175): o último Blob gravado, em bytes e milissegundos. */
-  videoExport?: { status: 'recording' | 'done' | 'failed' | 'unsupported'; bytes: number; mimeType: string; durationMs: number } | null;
+  videoExport?: { status: 'recording' | 'done' | 'failed' | 'unsupported' | 'cancelled'; bytes: number; mimeType: string; durationMs: number } | null;
   /** Duelo assíncrono (AD-178): o último duelo criado ou respondido nesta aba. */
   duel?: {
     role: 'challenger' | 'rival';

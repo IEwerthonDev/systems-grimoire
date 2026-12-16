@@ -68,6 +68,13 @@ function download(url: string, name: string): void {
 }
 
 let lastUrl: string | null = null;
+let recording: AbortController | null = null;
+
+/** Sair do canvas no meio da gravação: para o vídeo, sem baixar nem avisar depois em outra tela. */
+export function cancelVideoExport(): void {
+  recording?.abort();
+  recording = null;
+}
 
 /**
  * O navegador grava vídeo de canvas? Sem MediaRecorder (o WebKit do Playwright no Linux, Safari antigo) ou sem
@@ -95,12 +102,19 @@ export function startVideoExport(button: HTMLButtonElement | null, opts: VideoBu
   if (button) button.textContent = tReplace('video.recording', { pct: 0 });
   setState({ status: 'recording', bytes: 0, mimeType: '', durationMs: 0 });
   const locale = getLocale();
+  const control = new AbortController();
+  recording = control;
   void import('./video-export')
     .then(async ({ recordDesignVideo, VideoUnsupportedError }) => {
       try {
-        const result = await recordDesignVideo({ graph, problemId: opts.problemId, missionTitle: opts.getMissionTitle(), locale, url: GAME_URL }, (pct) => {
-          if (button) button.textContent = tReplace('video.recording', { pct });
-        });
+        if (control.signal.aborted) throw new DOMException('cancelled', 'AbortError');
+        const result = await recordDesignVideo(
+          { graph, problemId: opts.problemId, missionTitle: opts.getMissionTitle(), locale, url: GAME_URL },
+          (pct) => {
+            if (button) button.textContent = tReplace('video.recording', { pct });
+          },
+          control.signal,
+        );
         if (lastUrl) URL.revokeObjectURL(lastUrl);
         lastUrl = URL.createObjectURL(result.blob);
         const name = `systems-grimoire-${new Date().toISOString().slice(0, 10)}.${result.extension}`;
@@ -115,11 +129,16 @@ export function startVideoExport(button: HTMLButtonElement | null, opts: VideoBu
         again.textContent = t('video.download');
         notice(opts.host, tReplace('video.ready', { seconds: Math.round(result.durationMs / 1000), format: result.extension.toUpperCase() }), 'video-export-ready', again);
       } catch (error) {
+        if (control.signal.aborted) {
+          setState({ status: 'cancelled', bytes: 0, mimeType: '', durationMs: 0 });
+          return;
+        }
         setState({ status: error instanceof VideoUnsupportedError ? 'unsupported' : 'failed', bytes: 0, mimeType: '', durationMs: 0 });
         notice(opts.host, t(error instanceof VideoUnsupportedError ? 'video.unsupported' : 'video.failed'), 'video-export-failed');
       }
     })
     .finally(() => {
+      if (recording === control) recording = null;
       button?.removeAttribute('aria-busy');
       if (button) button.textContent = label || t('video.button');
     });
