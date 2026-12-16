@@ -186,3 +186,21 @@ test('chefe da D1 no meio da luta → Início: o tique do chefe para e a barra s
   const after = await snapshot(page);
   expect({ boss: after.boss, orphans: after.orphans, running: after.running, intervals: after.intervals }).toEqual({ boss: false, orphans: 0, running: false, intervals: 0 });
 });
+
+test('Laboratório → voltar para a landing → CTA da demo abre o tutorial guiado limpo (sem a sessão de antes por baixo)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seed(page);
+  await installLeakProbe(page);
+  await enter(page, 'laboratorio', true);
+  await leave(page, 'voltar');
+  await page.getByTestId('landing-demo').scrollIntoViewIfNeeded();
+  for (const id of ['landing-demo-release', 'landing-demo-replica', 'landing-demo-release']) {
+    await page.getByTestId(id).click();
+    await quiet(page, 50);
+  }
+  await expect(page.getByTestId('landing-demo-cta')).toBeVisible();
+  await page.getByTestId('landing-demo-cta').click();
+  await expect.poll(() => page.evaluate(() => ({ id: window.__GAME_STATE__.problemId, guided: window.__GAME_STATE__.guidedMode, mode: window.__GAME_STATE__.mode }))).toEqual({ id: 'url-shortener', guided: true, mode: 'study' });
+  await expect(page.getByTestId('demo-carry')).toBeVisible();
+  await expect(page.getByTestId('phase-back')).toHaveCount(1);
+});
