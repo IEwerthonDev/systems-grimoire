@@ -10,9 +10,10 @@
 - AD-176 a AD-179 (14/12/2026): entrevistador ao vivo (perguntas do motor no momento certo, nota de comunicação por regras ou IA ±15, resposta falada) e duelo assíncrono por link (placar recalculado no servidor, `/duelo/<slug>`).
 - AD-180 a AD-184 (15/12/2026): Quadro sem salto de layout, duelo com uma resposta por navegador e sem cópia do desafiante, prévia PNG do duelo, "Minha IA" no entrevistador e sons medidos no Chromium; som ambiente opcional (na AD-172) e aviso de vídeo sem MediaRecorder no WebKit (na AD-175).
 - AD-185 e AD-186 (16/12/2026): demo jogável na landing (horda derruba o App Server, + réplica conserta, aguenta) com CTA para o tutorial guiado da F1 levando o recado da demo.
-- Última decisão: AD-186. Próxima: AD-187.
+- AD-187 a AD-189 (16/12/2026): sair do canvas desmonta a sessão (horda, efeitos, sons e timers param, também indo para a landing), varredura de vazamentos por troca de tela com e2e de passeio, e o tutorial da F1 + "O que é isso?" no Inspetor explicando runa, seta, números, barras, gargalo, horda, estrelas e nota.
+- Última decisão: AD-189. Próxima: AD-190.
 
-Resumo das ADs 146 a 186 (texto completo e testes no [ADS.md](ADS.md)):
+Resumo das ADs 146 a 189 (texto completo e testes no [ADS.md](ADS.md)):
 - AD-146 — Rate Limiter global com `overflow: 'wait'` é sala de espera: aceita tudo, deixa passar o limite, o resto espera em fila (sem 429).
 - AD-147 — Fila entrega no ritmo de quem consome; excesso vira lag (`QUEUE_LAG`), consumidor fica `warn` no limite.
 - AD-148 — Botão da paleta no topo (landing, Quadro, corrida do Ultimato, Termos/Privacidade/Status/404/Runas); a landing segue a paleta.
@@ -54,6 +55,9 @@ Resumo das ADs 146 a 186 (texto completo e testes no [ADS.md](ADS.md)):
 - AD-184 — Sons medidos num OfflineAudioContext do Chromium: nada mudo, sem clipping, duração e volume relativo.
 - AD-185 — Demo jogável na landing logo depois do topo: 4 peças, 3.000 req/s, horda → App Server cai → + réplica → aguenta; motor real por import() sob demanda; `window.__LANDING_DEMO__`.
 - AD-186 — CTA da demo: `/play?tutorial=f1` abre o tutorial guiado da F1 com o recado do que a demo ensinou.
+- AD-187 — Sair do canvas (Início, landing, voltar, troca de tela) chama o `destroy` da sessão: horda parada, efeitos e sons fora, nada agendado; voltar da landing reabre só `?d=`/`?ultimato=`, o resto vai ao Quadro com o rascunho.
+- AD-188 — e2e de passeio por todas as telas (desktop e celular girando): zero erro, nenhum overlay/efeito órfão, nenhum timer a mais; vídeo vertical cancelado ao sair, Configurações sem ouvintes órfãos.
+- AD-189 — Tutorial da F1 com uma linha por meta sobre o que a tela mostra e "ⓘ O que é isso?" no Inspetor (PT/EN).
 
 Decisões ativas (restrições): [ADS.md](ADS.md).
 Histórico completo até a AD-127 (texto original de cada AD, handoffs, roadmap): [history/STATE-ate-AD-127.md](history/STATE-ate-AD-127.md).
