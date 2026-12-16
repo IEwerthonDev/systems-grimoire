@@ -81,6 +81,15 @@ describe('bootstrapApp', () => {
     expect(container.querySelector('[data-testid="chrome"]')).toBeNull();
   });
 
+  it('leaving a canvas session tears it down (horde, effects, timers), not only its DOM', () => {
+    bootstrapApp(container, null, { storage, location: { hash: '', pathname: '/play/sandbox', search: '' } as Location });
+    const session = vi.mocked(mountPhaseNavigation).mock.results[0]!.value as { destroy: ReturnType<typeof vi.fn> };
+    clearAppUi(container, null);
+    expect(session.destroy).toHaveBeenCalledTimes(1);
+    clearAppUi(container, null);
+    expect(session.destroy).toHaveBeenCalledTimes(1);
+  });
+
   it('opens the problem library as the home of /play', () => {
     bootstrapApp(container, null, { storage, location: { hash: '', pathname: '/play', search: '' } as Location });
     expect(mountProblemLibrary).toHaveBeenCalled();

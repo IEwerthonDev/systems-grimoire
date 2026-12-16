@@ -1,4 +1,4 @@
-import { mountPhaseNavigation } from './session/phase-navigation';
+import { mountPhaseNavigation, type MountPhaseNavigationOptions } from './session/phase-navigation';
 import { setCanvasInteractive } from './ui/canvas-interactivity';
 import { loadPreferences, type UserPreferences } from './storage/preferences';
 import { getProblem, isArchivedProblemId, SANDBOX_PROBLEM_ID, type ArchitectureGraph, type CanvasNote, type DesignSessionStatus } from '@sdq/shared';
@@ -67,11 +67,30 @@ function startDemoTutorial(container: HTMLElement, blueprintHost: HTMLElement | 
   showAppNotice(container, t('demo.carry'), { testId: 'demo-carry', closeLabel: t('notice.close'), timeoutMs: 16000 });
 }
 
+/**
+ * A tela montada agora (sessão no canvas, link só-leitura, Minhas sessões). Sair dela desmonta tudo o que ela agenda:
+ * horda, efeitos, sons, relógios e ouvintes globais, não só o DOM.
+ */
+let activeScreen: { destroy(): void } | null = null;
+
+function track<T extends { destroy(): void }>(screen: T): T {
+  activeScreen?.destroy();
+  activeScreen = screen;
+  return screen;
+}
+
+function phase(container: HTMLElement, options: MountPhaseNavigationOptions): void {
+  track(mountPhaseNavigation(container, options));
+}
+
 /** Clear UI chrome without destroying the blueprint host. */
 export function clearAppUi(
   container: HTMLElement,
   blueprintHost: HTMLElement | null,
 ): void {
+  const screen = activeScreen;
+  activeScreen = null;
+  screen?.destroy();
   (window as Window & { __BLUEPRINT__?: { setShortcutsEnabled(enabled: boolean): void } })
     .__BLUEPRINT__?.setShortcutsEnabled(false);
   for (const child of [...container.children]) {
@@ -105,7 +124,7 @@ function startRogue(
     return;
   }
   syncPlayUrl(PLAY_PATH, controller.state());
-  mountPhaseNavigation(container, {
+  phase(container, {
     canvas: blueprintHost,
     problemId: SANDBOX_PROBLEM_ID,
     mode: 'rogue',
@@ -138,15 +157,52 @@ function startRogue(
 export function reenterFromUrl(container: HTMLElement, blueprintHost: HTMLElement | null): void {
   const loc = optionsLocation;
   if (loc && readTutorialParam(loc.search ?? '')) {
-    if (!container.querySelector('[data-testid="problem-library"]')) return;
+    if (!leftForLanding && !container.querySelector('[data-testid="problem-library"]')) return;
+    leftForLanding = false;
     clearAppUi(container, blueprintHost);
     startDemoTutorial(container, blueprintHost, loadPreferences(optionsStorage));
+    return;
+  }
+  if (leftForLanding) {
+    leftForLanding = false;
+    reopenAfterLanding(container, blueprintHost, loc);
     return;
   }
   const ultimato = loc ? readUltimatoParam(loc.search ?? '') : { present: false as const };
   if (!ultimato.present || !ultimato.start || !container.querySelector('[data-testid="problem-library"]')) return;
   clearAppUi(container, blueprintHost);
   startRogue(container, blueprintHost, loadPreferences(optionsStorage), ultimato.start);
+}
+
+let leftForLanding = false;
+
+/**
+ * Ir para a landing (logo, link "O que é", voltar do navegador) desmonta a tela do jogo como o Início: a horda para,
+ * os efeitos e sons somem e nada fica agendado por baixo da landing.
+ */
+export function leaveForLanding(container: HTMLElement, blueprintHost: HTMLElement | null): void {
+  clearAppUi(container, blueprintHost);
+  leftForLanding = true;
+}
+
+/**
+ * Volta da landing: o link só-leitura e a corrida do Ultimato reabrem pela URL (nada do jogador se perde: a corrida
+ * fica salva); o resto abre o Quadro, que oferece continuar o rascunho em vez de começar outro por cima dele.
+ */
+function reopenAfterLanding(container: HTMLElement, blueprintHost: HTMLElement | null, loc: Pick<Location, 'pathname' | 'search' | 'hash'> | undefined): void {
+  const preferences = loadPreferences(optionsStorage);
+  const search = loc?.search ?? '';
+  const slug = readSharedSlug(search);
+  if (slug && slug !== 'invalid') {
+    showSharedDesign(container, blueprintHost, preferences, slug);
+    return;
+  }
+  const ultimato = readUltimatoParam(search);
+  if (ultimato.present && ultimato.start) {
+    startRogue(container, blueprintHost, preferences, ultimato.start);
+    return;
+  }
+  showLibrary(container, blueprintHost, preferences);
 }
 
 function startGame(
@@ -170,7 +226,7 @@ function startGame(
       mode: 'sandbox' as const,
       ...(selection.notes?.length ? { notes: selection.notes } : {}),
     };
-    mountPhaseNavigation(container, {
+    phase(container, {
       canvas: blueprintHost,
       problemId: SANDBOX_PROBLEM_ID,
       mode: 'sandbox',
@@ -187,7 +243,7 @@ function startGame(
     notice();
     return;
   }
-  mountPhaseNavigation(container, {
+  phase(container, {
     canvas: blueprintHost,
     problemId: selection.problemId,
     mode: selection.mode,
@@ -214,7 +270,7 @@ function startSharedDesign(
   notes?: CanvasNote[],
 ): void {
   const record = { ...sharedPayloadToDesignSession({ v: 1, problemId, graph }), ...(notes?.length ? { notes } : {}) };
-  mountPhaseNavigation(container, {
+  phase(container, {
     canvas: blueprintHost,
     problemId,
     mode: 'study',
@@ -260,13 +316,12 @@ function showSharedDesign(
     }
     const { design } = result.view;
     const canvas = (window as Window & { __BLUEPRINT__?: BlueprintCanvas }).__BLUEPRINT__ ?? null;
-    const view = mountSharedView(container, {
+    track(mountSharedView(container, {
       canvas,
       canvasHost: blueprintHost,
       view: result.view,
       storage: optionsStorage,
       onFork: () => {
-        view.destroy();
         clearAppUi(container, blueprintHost);
         leaveSharedUrl();
         if (design.problemId === SANDBOX_PROBLEM_ID) {
@@ -276,12 +331,11 @@ function showSharedDesign(
         startSharedDesign(container, blueprintHost, preferences, design.problemId, design.graph, design.notes);
       },
       onExit: () => {
-        view.destroy();
         clearAppUi(container, blueprintHost);
         leaveSharedUrl();
         showLibrary(container, blueprintHost, preferences);
       },
-    });
+    }));
   });
 }
 
@@ -300,7 +354,7 @@ function showDuel(container: HTMLElement, blueprintHost: HTMLElement | null, pre
       showAppNotice(container, t(result.status === 'error' ? 'shareLink.error' : 'duel.missing'), { testId: 'duel-missing', closeLabel: t('notice.close'), timeoutMs: 8000 });
       return;
     }
-    mountPhaseNavigation(container, {
+    phase(container, {
       canvas: blueprintHost,
       problemId: result.duel.problemId,
       mode: 'study',
@@ -346,7 +400,7 @@ function showSessionsDashboard(
   preferences: UserPreferences,
   initialFilter?: DesignSessionStatus,
 ): void {
-  mountSessionsDashboard(container, {
+  track(mountSessionsDashboard(container, {
     storage: optionsStorage,
     initialFilter,
     onBack: () => {
@@ -355,7 +409,7 @@ function showSessionsDashboard(
     },
     onOpenSession: (record) => {
       clearAppUi(container, blueprintHost);
-      mountPhaseNavigation(container, {
+      phase(container, {
         canvas: blueprintHost,
         problemId: record.problemId,
         mode: reopenMode(record.mode),
@@ -369,7 +423,7 @@ function showSessionsDashboard(
         },
       });
     },
-  });
+  }));
 }
 
 function showLibrary(
@@ -397,7 +451,7 @@ function showLibrary(
           return;
         }
         clearAppUi(container, blueprintHost);
-        mountPhaseNavigation(container, {
+        phase(container, {
           canvas: blueprintHost,
           problemId: draft.problemId,
           mode: draft.mode,
@@ -414,7 +468,7 @@ function showLibrary(
       onDiscardDraft: () => clearDraft(optionsStorage),
       onContinueSession: (record) => {
         clearAppUi(container, blueprintHost);
-        mountPhaseNavigation(container, {
+        phase(container, {
           canvas: blueprintHost,
           problemId: record.problemId,
           mode: reopenMode(record.mode),

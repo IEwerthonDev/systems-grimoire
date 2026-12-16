@@ -1,5 +1,5 @@
 import { mountBlueprintCanvas, type BlueprintCanvas } from '../blueprint/blueprint-canvas';
-import { bootstrapApp, reenterFromUrl } from '../bootstrap';
+import { bootstrapApp, leaveForLanding, reenterFromUrl } from '../bootstrap';
 import { applyDocumentLanguage, getLocale } from '../i18n/locale';
 import { applyPalettePreference, PALETTE_CHANGE_EVENT, watchSystemScheme } from '../theme/palette-preference';
 import { playSfx } from '../audio/sfx';
@@ -44,4 +44,10 @@ export function startGame(app: HTMLElement): void {
   watchKeyboardInset();
   if (e2eHooksEnabled({ DEV: import.meta.env.DEV, VITE_E2E_HOOKS: import.meta.env.VITE_E2E_HOOKS })) installE2eHooks();
   bootstrapApp(app, blueprintHost);
+}
+
+/** A landing entrou por cima do jogo: a tela do jogo é desmontada (horda parada, efeitos e sons fora). */
+export function leaveGame(app: HTMLElement): void {
+  if (!started) return;
+  leaveForLanding(app, document.getElementById('blueprint-root'));
 }

@@ -2669,10 +2669,13 @@ export function mountPhaseNavigation(
     startIncidentNow();
   }
 
+  let destroyed = false;
   return {
     root: shell,
     sync,
     destroy: () => {
+      if (destroyed) return;
+      destroyed = true;
       document.removeEventListener(PALETTE_DROP_EVENT, onLockedDrop, true);
       if (rogue) blueprint?.setDeleteGuard?.(null);
       unsubscribeRogueLocks?.();
@@ -2744,6 +2747,10 @@ export function mountPhaseNavigation(
       timerPanel.destroy();
       diagnosisCheck?.destroy();
       destroyConfirmModal();
+      /* o canvas fica montado entre telas: a horda para nele, senão as setas e o calor seguem rodando por baixo do Quadro */
+      blueprint?.setPressureSource?.(null);
+      blueprint?.setUltimatumOptionsInert?.(false);
+      if (blueprint && getGraph().simulation?.running) blueprint.updateSimulation({ running: false });
     },
   };
 }
