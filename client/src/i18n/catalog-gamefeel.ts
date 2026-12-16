@@ -16,6 +16,7 @@ export const GAMEFEEL_UI_PT_BR: Record<string, string> = {
   'combat.bodyPhone': 'A horda chegou e o desenho segura só {pct}\u00a0% dela. Conserte com a horda rolando: a aba Missão mostra por onde começar.',
   'combat.bodyEmptyPhone': 'Monte o caminho do pedido e solte a horda pra ver quanto ele aguenta. A aba Missão mostra por onde começar.',
   'combat.close': 'Bora',
+  'demo.carry': 'Da demo: um App Server sozinho caiu e réplicas atrás de um Load Balancer seguraram a horda. Aqui o desenho começa quebrado igual, e sem o Load Balancer: as metas da missão mostram por onde começar.',
   'node.hp': 'Vida {n}\u00a0%',
   'vfx.damage': '−{n}/s',
 };
@@ -37,6 +38,7 @@ export const GAMEFEEL_UI_EN: Record<string, string> = {
   'combat.bodyPhone': 'The horde is here and the drawing holds only {pct}% of it. Fix it while the horde runs: the Mission tab shows where to start.',
   'combat.bodyEmptyPhone': 'Build the request path and release the horde to see how much it holds. The Mission tab shows where to start.',
   'combat.close': "Let's go",
+  'demo.carry': 'From the demo: one App Server alone went down, and replicas behind a Load Balancer held the horde. Here the drawing starts just as broken, and without the Load Balancer: the mission goals show where to start.',
   'node.hp': 'Health {n}%',
   'vfx.damage': '−{n}/s',
 };

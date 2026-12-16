@@ -49,6 +49,24 @@ function syncPlayUrl(path: string, run: { mode: 'daily' | 'free'; seed: number; 
   optionsHistory.replaceState(null, '', `${path}${search}`);
 }
 
+/** CTA da demo da landing (AD-185): `/play?tutorial=f1` abre o tutorial guiado da missão 1. */
+export function readTutorialParam(search: string): boolean {
+  return new URLSearchParams(search).get('tutorial') === 'f1';
+}
+
+/** O tutorial da F1 abre com o mesmo desenho quebrado da demo (AD-114); o recado liga um ao outro. */
+function startDemoTutorial(container: HTMLElement, blueprintHost: HTMLElement | null, preferences: UserPreferences): void {
+  const loc = optionsLocation;
+  if (loc && optionsHistory) {
+    const params = new URLSearchParams(loc.search ?? '');
+    params.delete('tutorial');
+    const q = params.toString();
+    optionsHistory.replaceState(null, '', `${PLAY_PATH}${q ? `?${q}` : ''}`);
+  }
+  startGame(container, blueprintHost, preferences, { problemId: 'url-shortener', mode: 'study', guided: true });
+  showAppNotice(container, t('demo.carry'), { testId: 'demo-carry', closeLabel: t('notice.close'), timeoutMs: 16000 });
+}
+
 /** Clear UI chrome without destroying the blueprint host. */
 export function clearAppUi(
   container: HTMLElement,
@@ -119,6 +137,12 @@ function startRogue(
  */
 export function reenterFromUrl(container: HTMLElement, blueprintHost: HTMLElement | null): void {
   const loc = optionsLocation;
+  if (loc && readTutorialParam(loc.search ?? '')) {
+    if (!container.querySelector('[data-testid="problem-library"]')) return;
+    clearAppUi(container, blueprintHost);
+    startDemoTutorial(container, blueprintHost, loadPreferences(optionsStorage));
+    return;
+  }
   const ultimato = loc ? readUltimatoParam(loc.search ?? '') : { present: false as const };
   if (!ultimato.present || !ultimato.start || !container.querySelector('[data-testid="problem-library"]')) return;
   clearAppUi(container, blueprintHost);
@@ -470,6 +494,10 @@ export function bootstrapApp(
     return;
   }
   if (inspection.status === 'none' || !loc) {
+    if (loc && loc.pathname === PLAY_PATH && readTutorialParam(loc.search ?? '')) {
+      startDemoTutorial(container, blueprintHost, preferences);
+      return;
+    }
     if (loc?.pathname === SANDBOX_PATH) {
       startGame(container, blueprintHost, preferences, { problemId: SANDBOX_PROBLEM_ID, mode: 'sandbox' });
       return;

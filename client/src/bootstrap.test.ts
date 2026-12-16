@@ -87,6 +87,14 @@ describe('bootstrapApp', () => {
     expect(mountPhaseNavigation).not.toHaveBeenCalled();
   });
 
+  it('/play?tutorial=f1 (CTA da demo da landing, AD-185) abre o tutorial guiado da F1 com o recado da demo e limpa a URL', () => {
+    const replaceState = vi.fn();
+    bootstrapApp(container, null, { storage, location: { hash: '', pathname: '/play', search: '?tutorial=f1' } as Location, history: { replaceState } });
+    expect(mountPhaseNavigation).toHaveBeenCalledWith(container, expect.objectContaining({ problemId: 'url-shortener', mode: 'study', guidedMode: true }));
+    expect(container.querySelector('[data-testid="demo-carry"]')?.textContent).toMatch(/demo/i);
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/play');
+  });
+
   it('opens problem library for returning users', () => {
     storage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify({ soundEnabled: true }));
     bootstrapApp(container, null, { storage });
