@@ -948,6 +948,7 @@ export function mountPhaseNavigation(
         hasSubmitted: () => submittedOnce,
         interview: isInterview,
         autoHintLevel: guidedMode && problem.isTutorial ? 3 : 0,
+        tutorial: Boolean(guidedMode && problem.isTutorial),
         clock: options.missionClock,
         isVisible: () => getSession()?.phase === 'canvas' && (problemDrawer?.isOpen() ?? false) && problemDrawer?.selectedTab() === 'goals',
         onHint: (_stepId, level) => {
@@ -1084,7 +1085,7 @@ export function mountPhaseNavigation(
       combatIntro = showCombatIntro(shell, {
         title: burning ? t('combat.title') : null,
         body: burning
-          ? tReplace(isTouchLayout() ? 'combat.bodyPhone' : 'combat.body', { pct: Math.round(Math.max(0, held) * 100) })
+          ? tReplace(`${tutorial ? 'combat.bodyTutorial' : 'combat.body'}${isTouchLayout() ? 'Phone' : ''}`, { pct: Math.round(Math.max(0, held) * 100) })
           : t(isTouchLayout() ? 'combat.bodyEmptyPhone' : 'combat.bodyEmpty'),
         timeoutMs: 12000,
         onClose: () => afterCombatIntro(),

@@ -67,6 +67,8 @@ export interface MissionStep {
   id: string;
   title: MissionText;
   howToKnow: MissionText;
+  /** Tutorial (AD-189): one short line on what something on screen means, shown only in the guided tutorial. */
+  teach?: MissionText;
   check: Predicate;
   live: LiveReadout;
   hints: [Hint, Hint, Hint];

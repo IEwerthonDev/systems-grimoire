@@ -22,6 +22,8 @@ export interface MissionPanelOptions {
   clock?: MissionClock;
   /** Guided tutorial: this hint level opens by itself on the current step. */
   autoHintLevel?: 0 | 1 | 2 | 3;
+  /** Guided tutorial (AD-189): each step's line on what the screen shows, and what stars and the score mean at the end. */
+  tutorial?: boolean;
   reducedMotion?(): boolean;
 }
 
@@ -108,6 +110,7 @@ function injectStyles(): void {
     .sdq-goals__current .sdq-goals__title { font-size: 16px; }
     .sdq-goals__current p { margin: 0; }
     .sdq-goals__live { font: 500 13px/1.4 var(--g-font-mono); color: var(--g-bone); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .sdq-goals__teach { margin: 6px 0 0; padding-left: 10px; border-left: 2px solid var(--g-line-gold); color: var(--g-bone); font-size: 14px; line-height: 1.45; }
     .sdq-goals h4 { margin: 0 0 6px; font: 700 14px var(--g-font-body); color: var(--g-bone); }
     .sdq-goals__bonus { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
     .sdq-goals__bonus li { display: flex; gap: 8px; align-items: baseline; color: var(--g-ash); }
@@ -309,6 +312,14 @@ export function mountMissionPanel(options: MissionPanelOptions): MissionPanel {
       ready.setAttribute('data-testid', 'mission-ready');
       ready.textContent = t('goals.ready');
       parts.push(ready);
+      if (options.tutorial) {
+        const teach = document.createElement('p');
+        teach.className = 'sdq-goals__teach';
+        teach.setAttribute('data-testid', 'mission-teach');
+        teach.dataset.teach = 'finish';
+        teach.textContent = t('goals.teachFinish');
+        parts.push(teach);
+      }
     }
 
     const list = document.createElement('ol');
@@ -353,6 +364,14 @@ export function mountMissionPanel(options: MissionPanelOptions): MissionPanel {
         live.setAttribute('data-testid', 'mission-live');
         live.textContent = st?.live ?? '';
         card.append(head, how, live);
+        if (options.tutorial && step.teach) {
+          const teach = document.createElement('p');
+          teach.className = 'sdq-goals__teach';
+          teach.setAttribute('data-testid', 'mission-teach');
+          teach.dataset.teach = step.id;
+          teach.textContent = step.teach[loc];
+          card.append(teach);
+        }
         if (!options.interview) card.append(hintBlock(step.id, step.hints, snap, loc));
         else {
           const off = document.createElement('p');

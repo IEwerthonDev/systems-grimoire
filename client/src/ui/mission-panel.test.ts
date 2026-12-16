@@ -44,6 +44,33 @@ describe('Metas tab in the Missão panel (M-12)', () => {
     }
   });
 
+  it('AD-189: o tutorial da F1 diz o que a tela mostra em cada passo e, no fim, o que são as estrelas e a nota; a prática livre não', () => {
+    mountPhaseNavigation(container, { problemId: 'url-shortener', mode: 'study', guidedMode: true, missionClock: clock });
+    toCanvas(container);
+    setGraph(withoutCache(GREAT));
+    clock.advance(250);
+    const teach = (): HTMLElement | null => container.querySelector<HTMLElement>('[data-testid="mission-teach"]');
+    expect(teach()?.dataset.teach).toBe('cache');
+    expect(teach()?.textContent).toMatch(/vida.*carga.*100/);
+    setGraph(GREAT);
+    clock.advance(250);
+    expect(teach()?.dataset.teach).toBe('finish');
+    expect(teach()?.textContent).toMatch(/estrela.*nota vai de 0 a 100/);
+    setLocale('en');
+    setGraph(withoutCache(GREAT));
+    clock.advance(250);
+    expect(teach()?.textContent).toMatch(/health.*load.*100%/);
+  });
+
+  it('AD-189: sem o tutorial guiado, nenhuma linha de explicação nas metas', () => {
+    mountPhaseNavigation(container, { problemId: 'url-shortener', mode: 'study', missionClock: clock });
+    toCanvas(container);
+    setGraph(withoutCache(GREAT));
+    clock.advance(250);
+    expect(container.querySelector('[data-testid="mission-current"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="mission-teach"]')).toBeNull();
+  });
+
   it('__GAME_STATE__.mission.currentStepId moves past the cache step when the cache goes in', () => {
     mountPhaseNavigation(container, { problemId: 'url-shortener', mode: 'study', missionClock: clock });
     toCanvas(container);

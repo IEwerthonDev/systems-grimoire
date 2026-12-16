@@ -219,6 +219,7 @@ export const F1_MISSION: Mission = {
       id: 'client',
       title: t('Quem pede', 'Who asks'),
       howToKnow: t('Existe um cliente no canvas.', 'There is a client on the canvas.'),
+      teach: t('Cada caixa no canvas é uma runa, uma peça do sistema: arraste uma do Grimório.', 'Each box on the canvas is a rune, one piece of the system: drag one from the Grimoire.'),
       check: { kind: 'has', type: CLIENT },
       live: { text: t('{value} cliente(s) no canvas', '{value} client(s) on the canvas') },
       hints: hints(
@@ -232,6 +233,7 @@ export const F1_MISSION: Mission = {
       id: 'store',
       title: t('Onde mora o link', 'Where the link lives'),
       howToKnow: t('Cliente chega a um App Server, que guarda o link num banco que aguenta as escritas.', 'The client reaches an App Server that stores the link in a database that keeps up with the writes.'),
+      teach: t('A seta é o caminho do pedido, de quem chama para quem responde; o número nela é quantos passam por segundo.', 'The arrow is the path of a request, from who calls to who answers; the number on it is how many go through per second.'),
       check: {
         kind: 'all',
         of: [
@@ -252,6 +254,7 @@ export const F1_MISSION: Mission = {
       id: 'door',
       title: t('Porta de entrada', 'Front door'),
       howToKnow: t('Todo caminho até o App Server passa por um balanceador, e o App Server tem 2 réplicas ou mais.', 'Every path to the App Server goes through a load balancer, and the App Server has 2 or more replicas.'),
+      teach: t('Na runa: pedidos que chegam por segundo (req/s) e quanto cada um demora (ms). ×2 são duas réplicas dividindo a carga.', 'On the rune: requests arriving per second (req/s) and how long each takes (ms). ×2 means two replicas splitting the load.'),
       check: {
         kind: 'all',
         of: [
@@ -272,6 +275,7 @@ export const F1_MISSION: Mission = {
       key: true,
       title: t('Lembrar o que é lido', 'Remember what is read'),
       howToKnow: t('Um Cache no caminho até o banco, com acerto de 80\u00a0% ou mais.', 'A Cache on the path to the database, with a hit rate of 80% or more.'),
+      teach: t('A barra de cima da runa é a vida; a de baixo, a carga. Acima de 100\u00a0% de carga ela recusa pedidos e a vida cai.', 'The top bar on a rune is its health; the bottom one, its load. Above 100% load it turns requests away and its health drops.'),
       check: cacheOnReadPath,
       live: { text: t('Acerto do cache: {value} · precisa de 80\u00a0% e estar no caminho', 'Cache hit rate: {value} · needs 80% and to be on the path'), metric: 'cacheHitRate', on: 'cache_redis' },
       hints: hints(
@@ -285,6 +289,7 @@ export const F1_MISSION: Mission = {
       id: 'hold',
       title: t('Aguentar o link espalhado', 'Hold the viral link'),
       howToKnow: t(`Na carga da missão: capacidade de sobra, ${P99_TEXT_PT} e disponibilidade ≥ 99,9\u00a0%.`, `At the mission load: spare capacity, ${F1_P99_TEXT_EN} and availability ≥ 99.9%.`),
+      teach: t('A horda é a carga da missão batendo no desenho; o gargalo é a runa que enche primeiro, com o selo em cima dela.', 'The horde is the mission load hitting the drawing; the bottleneck is the rune that fills up first, with the badge on top of it.'),
       check: hold,
       live: { text: t('Aguenta {maxRps} de {missionRps} RPS · gargalo: {bottleneck}', 'Holds {maxRps} of {missionRps} RPS · bottleneck: {bottleneck}') },
       hints: hints(
