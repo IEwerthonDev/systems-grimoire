@@ -5,13 +5,14 @@
 - Gate: `npm run gate` (eslint + typecheck + test); CI roda o mesmo, o bundle de produção e o orçamento de JS da landing.
 - Funções da Vercel: 8 de 12 (auth, cron, judge, mentor, progress, rogue, sessions, share).
 - `main` com a AD-172 (14/12/2026): limpeza visual do inventário de poluição (AD-170), cartão compacto na horda (AD-171) e sons temáticos sintetizados com volume nas Configurações (AD-172). Antes, AD-169: juiz e mentor de IA sem marca real (AD-166), desequilíbrio do Game Server ao escalar no canvas, nota ao clicar numa peça, prévia do link com desenho pequeno maior. Antes, AD-165: runa Game Server só no Laboratório (servidor com estado: tick, partida presa a uma réplica, LB Por sessão, queda leva as partidas), motivo da sala de espera ensina que espera acima de 30 s vira falha, textos sem marca real (lista única em `libs/shared/src/i18n/real-brands.ts`).
-- Orçamento da landing: entrada 14,4 KB de 35 KB gzip desde a AD-160 (o motor do palco é import dinâmico).
+- Orçamento da landing: entrada 15,1 KB de 35 KB gzip (AD-160: o motor do palco é import dinâmico; AD-185: a demo também).
 - AD-173 a AD-175 (14/12/2026): importar YAML de compose ou manifestos no Laboratório (parser próprio, chunk sob demanda) e vídeo vertical 9:16 do desenho para postar.
 - AD-176 a AD-179 (14/12/2026): entrevistador ao vivo (perguntas do motor no momento certo, nota de comunicação por regras ou IA ±15, resposta falada) e duelo assíncrono por link (placar recalculado no servidor, `/duelo/<slug>`).
 - AD-180 a AD-184 (15/12/2026): Quadro sem salto de layout, duelo com uma resposta por navegador e sem cópia do desafiante, prévia PNG do duelo, "Minha IA" no entrevistador e sons medidos no Chromium; som ambiente opcional (na AD-172) e aviso de vídeo sem MediaRecorder no WebKit (na AD-175).
-- Última decisão: AD-184. Próxima: AD-185.
+- AD-185 e AD-186 (16/12/2026): demo jogável na landing (horda derruba o App Server, + réplica conserta, aguenta) com CTA para o tutorial guiado da F1 levando o recado da demo.
+- Última decisão: AD-186. Próxima: AD-187.
 
-Resumo das ADs 146 a 184 (texto completo e testes no [ADS.md](ADS.md)):
+Resumo das ADs 146 a 186 (texto completo e testes no [ADS.md](ADS.md)):
 - AD-146 — Rate Limiter global com `overflow: 'wait'` é sala de espera: aceita tudo, deixa passar o limite, o resto espera em fila (sem 429).
 - AD-147 — Fila entrega no ritmo de quem consome; excesso vira lag (`QUEUE_LAG`), consumidor fica `warn` no limite.
 - AD-148 — Botão da paleta no topo (landing, Quadro, corrida do Ultimato, Termos/Privacidade/Status/404/Runas); a landing segue a paleta.
@@ -51,6 +52,8 @@ Resumo das ADs 146 a 184 (texto completo e testes no [ADS.md](ADS.md)):
 - AD-182 — `/duelo/<slug>/og-v1.png`: missão, nota a bater e apelido, sem runas.
 - AD-183 — Entrevistador com a IA do jogador (cofre), mesmas regras do servidor (±15, sem marca real).
 - AD-184 — Sons medidos num OfflineAudioContext do Chromium: nada mudo, sem clipping, duração e volume relativo.
+- AD-185 — Demo jogável na landing logo depois do topo: 4 peças, 3.000 req/s, horda → App Server cai → + réplica → aguenta; motor real por import() sob demanda; `window.__LANDING_DEMO__`.
+- AD-186 — CTA da demo: `/play?tutorial=f1` abre o tutorial guiado da F1 com o recado do que a demo ensinou.
 
 Decisões ativas (restrições): [ADS.md](ADS.md).
 Histórico completo até a AD-127 (texto original de cada AD, handoffs, roadmap): [history/STATE-ate-AD-127.md](history/STATE-ate-AD-127.md).
