@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach } from 'vitest';
+import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { loadPreferences, resetPreferences } from '../storage/preferences';
 import { mountSettingsPanel } from './settings-panel';
 
@@ -33,6 +33,23 @@ describe('settings-panel', () => {
     resetPreferences(storage);
     host = document.createElement('div');
     document.body.appendChild(host);
+  });
+
+  it('destroy leaves no global listener behind: a session that ends stops reacting to language, motion and palette', () => {
+    const live = new Map<string, number>();
+    const add = vi.spyOn(window, 'addEventListener').mockImplementation(function (this: Window, type: string) {
+      live.set(type, (live.get(type) ?? 0) + 1);
+    } as typeof window.addEventListener);
+    const remove = vi.spyOn(window, 'removeEventListener').mockImplementation(function (this: Window, type: string) {
+      live.set(type, (live.get(type) ?? 0) - 1);
+    } as typeof window.removeEventListener);
+    const panel = mountSettingsPanel(host, { storage });
+    expect([...live.values()].some((n) => n > 0)).toBe(true);
+    panel.destroy();
+    add.mockRestore();
+    remove.mockRestore();
+    expect([...live.entries()].filter(([, n]) => n > 0)).toEqual([]);
+    expect(host.contains(panel.root)).toBe(false);
   });
 
   it('renders mute toggle in the panel', () => {

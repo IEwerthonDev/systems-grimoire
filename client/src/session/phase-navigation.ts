@@ -2729,7 +2729,7 @@ export function mountPhaseNavigation(
       window.removeEventListener(LOCALE_CHANGE_EVENT, labelStudio);
       simControls.destroy();
       palette.destroy();
-      settingsPanel.root.remove();
+      settingsPanel.destroy();
       sessionHeader.destroy();
       problemDrawer?.destroy();
       estimatePanel?.destroy();

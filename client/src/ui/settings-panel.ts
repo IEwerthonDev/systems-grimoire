@@ -35,6 +35,8 @@ export interface SettingsPanel {
   close(): void;
   isOpen(): boolean;
   setVisible(visible: boolean): void;
+  /** Tira o painel e os ouvintes globais (idioma, movimento, paleta). */
+  destroy(): void;
 }
 
 function injectSettingsStyles(): void {
@@ -662,6 +664,12 @@ export function mountSettingsPanel(
       if (!visible) {
         setOpen(false);
       }
+    },
+    destroy() {
+      window.removeEventListener(LOCALE_CHANGE_EVENT, onLocaleEvent);
+      window.removeEventListener(MOTION_CHANGE_EVENT, onMotionEvent);
+      window.removeEventListener(PALETTE_CHANGE_EVENT, syncPalette);
+      root.remove();
     },
   };
 }
