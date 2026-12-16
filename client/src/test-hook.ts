@@ -87,6 +87,8 @@ export interface GameState {
   fx?: FxTestState;
   /** Last themed sound asked for and how many played (AD-172): what the player would hear, never the audio itself. */
   sfx?: { last: string | null; count: number };
+  /** Sons curtos de tom pedidos (acerto, dano, meta): quantos, para conferir que nada toca fora do canvas. */
+  tones?: number;
   /** Boss fight of the last mission (AD-117). */
   boss?: (BossView & { id: string }) | null;
   /** Victory screen of a sealed mission (AD-119), while it is open. */

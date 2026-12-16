@@ -1,6 +1,6 @@
 import type { ArchitectureGraph, CanvasNote, DesignSessionRecord, JudgeResult } from '@sdq/shared';
 import { DEFAULT_SIMULATION, getMission, migrateRequirements, normalizeCanvasNotes, parseGameMode, SANDBOX_PROBLEM_ID } from '@sdq/shared';
-import type { GameMode, GamePhase } from '../test-hook';
+import type { GameMode, GamePhase, GameState } from '../test-hook';
 import { initGameState } from '../test-hook';
 import { generateSessionId } from './session-id';
 import { advancePhase as computeNextPhase, retreatPhase as computePreviousPhase } from './phase-machine';
@@ -68,6 +68,18 @@ function cloneJudgeResult(result: JudgeResult): JudgeResult {
   return JSON.parse(JSON.stringify(result)) as JudgeResult;
 }
 
+/** Estado de camadas que não vivem na sessão (efeitos, sons, chefe, vitória, entrevistador): mudar o desenho não apaga. */
+const CARRIED_KEYS = ['fx', 'sfx', 'tones', 'ambient', 'boss', 'victory', 'liveInterview', 'duel', 'videoExport'] as const;
+
+function carriedOver(previous: GameState | undefined): Partial<GameState> {
+  const out: Partial<GameState> = {};
+  if (!previous) return out;
+  for (const key of CARRIED_KEYS) {
+    if (previous[key] !== undefined) (out as Record<string, unknown>)[key] = previous[key];
+  }
+  return out;
+}
+
 function syncToGameState(session: Session, now: () => number = Date.now): void {
   const previous = typeof window !== 'undefined' ? window.__GAME_STATE__ : undefined;
   initGameState({
@@ -86,6 +98,7 @@ function syncToGameState(session: Session, now: () => number = Date.now): void {
     ...(previous?.mission && previous.problemId === session.problemId ? { mission: previous.mission, guidedStep: previous.guidedStep } : {}),
     ...(previous?.rogue && session.mode === 'rogue' ? { rogue: previous.rogue } : {}),
     ...(previous?.followX ? { followX: previous.followX } : {}),
+    ...carriedOver(previous),
   });
   for (const listener of sessionChangeListeners) {
     listener();

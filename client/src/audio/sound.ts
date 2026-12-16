@@ -87,6 +87,7 @@ export function playTones(tones: readonly Tone[], options: PlaySoundOptions = {}
   if (options.enabled === false || tones.length === 0 || volume <= 0) {
     return;
   }
+  if (typeof window !== 'undefined' && window.__GAME_STATE__) window.__GAME_STATE__.tones = (window.__GAME_STATE__.tones ?? 0) + 1;
   try {
     const ctx = options.context !== undefined ? options.context : getAudioContext();
     if (!ctx) {
