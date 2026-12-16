@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { MISSION_FIXTURES } from '../libs/shared/src/missions/fichas';
 import { installLeakProbe, quiet, rafDuring, snapshot } from './leak-probe';
+import { openBossMission, releaseHorde } from './boss-support';
 
 /**
  * Sair do canvas com a horda rodando (missão, Laboratório, Ultimato) por qualquer caminho — Início, link da landing no
@@ -171,4 +172,17 @@ test('vídeo vertical gravando: sair do Laboratório no meio cancela a gravaçã
   expect(await page.evaluate(() => window.__GAME_STATE__.videoExport?.status ?? null)).toBe('cancelled');
   await expect(page.locator('[data-testid="video-export-ready"], [data-testid="video-export-failed"]')).toHaveCount(0);
   expect(await page.locator('canvas[aria-hidden="true"]').count()).toBe(0);
+});
+
+test('chefe da D1 no meio da luta → Início: o tique do chefe para e a barra some', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installLeakProbe(page);
+  await openBossMission(page);
+  await page.evaluate((g) => window.__SDQ_E2E__!.setGraph({ ...g, simulation: window.__SDQ_E2E__!.getGraph().simulation }), MISSION_FIXTURES['delivery-app/great']!);
+  await releaseHorde(page, 1);
+  await expect(page.getByTestId('boss-bar')).toBeVisible();
+  await leave(page, 'inicio');
+  await quiet(page, 300);
+  const after = await snapshot(page);
+  expect({ boss: after.boss, orphans: after.orphans, running: after.running, intervals: after.intervals }).toEqual({ boss: false, orphans: 0, running: false, intervals: 0 });
 });
