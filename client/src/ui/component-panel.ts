@@ -123,6 +123,11 @@ function injectStyles(): void {
       color: var(--g-hot); font: 600 15px var(--g-font-body); cursor: pointer;
     }
     .sdq-comp__delete:hover { text-decoration: underline; }
+    .sdq-comp__legend { border: 1px solid var(--g-line-iron); border-radius: var(--g-r-ctl); }
+    .sdq-comp__legend summary { min-height: var(--g-touch); display: flex; align-items: center; padding: 0 10px; cursor: pointer; color: var(--g-ash); font: 600 14px var(--g-font-body); }
+    .sdq-comp__legend summary:focus-visible { outline: 2px solid var(--g-arcane); outline-offset: 2px; }
+    .sdq-comp__legend ul { margin: 0; padding: 0 12px 10px 28px; display: grid; gap: 6px; color: var(--g-ash); font-size: 14px; line-height: 1.45; }
+    .sdq-comp__legend b { color: var(--g-bone); }
     .sdq-comp__empty h3 { margin: 0 0 4px; font: 700 18px var(--g-font-body); }
     .sdq-comp__empty p { margin: 0; color: var(--g-ash); font-size: 14px; line-height: 1.5; }
     .sdq-comp__next { padding: 10px 12px; border: 1px solid var(--g-line-rune); border-radius: var(--g-r-panel); }
@@ -197,6 +202,37 @@ export function mountComponentPanel(cb: ComponentPanelCallbacks): ComponentPanel
   const actions = document.createElement('div');
   actions.className = 'sdq-comp__actions';
   root.append(info, editorHost, actions);
+
+  let legendOpen = false;
+  /** "O que é isso?" (AD-189): o que cada número e barra do cartão quer dizer, aberto e fechado como o jogador deixou. */
+  const legend = (): HTMLElement => {
+    const box = document.createElement('details');
+    box.className = 'sdq-comp__legend';
+    box.setAttribute('data-testid', 'inspector-legend');
+    box.open = legendOpen;
+    const summary = document.createElement('summary');
+    summary.setAttribute('data-testid', 'inspector-legend-open');
+    summary.setAttribute('aria-label', t('legend.aria'));
+    const mark = document.createElement('span');
+    mark.setAttribute('aria-hidden', 'true');
+    mark.textContent = 'ⓘ';
+    summary.append(mark, document.createTextNode(` ${t('legend.open')}`));
+    const list = document.createElement('ul');
+    for (const key of ['rune', 'arrow', 'in', 'out', 'success', 'latency', 'load', 'hp', 'bottleneck', 'horde']) {
+      const li = document.createElement('li');
+      li.dataset.term = key;
+      const [term, ...rest] = t(`legend.${key}`).split(': ');
+      const b = document.createElement('b');
+      b.textContent = `${term}: `;
+      li.append(b, document.createTextNode(rest.join(': ')));
+      list.append(li);
+    }
+    box.addEventListener('toggle', () => {
+      legendOpen = box.open;
+    });
+    box.append(summary, list);
+    return box;
+  };
 
   let current: string | null = null;
   let editorFor: string | null = null;
@@ -438,6 +474,7 @@ export function mountComponentPanel(cb: ComponentPanelCallbacks): ComponentPanel
       now.append(h4, grid);
       parts.push(now);
     }
+    parts.push(legend());
     info.replaceChildren(...parts);
 
     const config = document.createElement('button');

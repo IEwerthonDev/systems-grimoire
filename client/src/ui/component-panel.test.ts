@@ -61,6 +61,30 @@ describe('Inspetor tab (CANVAS-V2 §1.3)', () => {
     canvas.destroy();
   });
 
+  it('"O que é isso?" explains every number and bar of the card in PT and EN, and stays open while the horde re-renders', async () => {
+    const { setLocale } = await import('../i18n/locale');
+    const graph: ArchitectureGraph = { nodes: [{ id: 'app', type: 'app_server', label: 'App Server', replicas: 2, position: { x: 0, y: 0 } }], edges: [] };
+    const panel = mountComponentPanel({ getGraph: () => graph, onReplicas: vi.fn(), onConfigure: vi.fn(), onDelete: vi.fn() });
+    document.body.append(panel.root);
+    panel.render('app');
+    const legend = panel.root.querySelector<HTMLDetailsElement>('[data-testid="inspector-legend"]')!;
+    expect(legend.open).toBe(false);
+    const terms = [...legend.querySelectorAll<HTMLElement>('li')].map((li) => li.dataset.term);
+    expect(terms).toEqual(['rune', 'arrow', 'in', 'out', 'success', 'latency', 'load', 'hp', 'bottleneck', 'horde']);
+    expect(legend.textContent).toContain('O que é isso?');
+    expect(legend.querySelector('[data-term="hp"]')!.textContent).toMatch(/^Vida: /);
+    legend.open = true;
+    legend.dispatchEvent(new Event('toggle'));
+    panel.render('app');
+    expect(panel.root.querySelector<HTMLDetailsElement>('[data-testid="inspector-legend"]')!.open).toBe(true);
+    setLocale('en');
+    panel.render('app');
+    const en = panel.root.querySelector<HTMLDetailsElement>('[data-testid="inspector-legend"]')!;
+    expect(en.textContent).toContain('What is this?');
+    expect(en.querySelector('[data-term="load"]')!.textContent).toMatch(/^Load: .*100%/);
+    setLocale('pt-BR');
+  });
+
   it('shows type, role in the drawing, replica math and main settings; Configurar tudo opens the full config in place', () => {
     const host = document.createElement('div');
     document.body.append(host);
