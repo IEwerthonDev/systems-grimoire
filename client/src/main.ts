@@ -102,6 +102,10 @@ function showLanding(): void {
       markIntroSeen(storage);
       router?.navigate(href);
     },
+    onPlayHref: (href) => {
+      markIntroSeen(storage);
+      router?.navigate(href);
+    },
     onPrefetch: preloadGame,
     onLocaleChange: (next) => {
       if (storage) setLocale(next, storage);

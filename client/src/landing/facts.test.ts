@@ -59,7 +59,8 @@ describe('landing facts come from the real catalogues', () => {
 
   it('failure chips name real failures', () => {
     const html = renderLandingMarkup({ locale: 'pt-BR', ultimatumEnabled: false });
-    const chips = [...html.matchAll(/data-pt="([^"]+)" data-en="([^"]+)"/g)];
+    const list = /<ul class="lp-events">[\s\S]*?<\/ul>/.exec(html)![0];
+    const chips = [...list.matchAll(/<li data-pt="([^"]+)" data-en="([^"]+)"/g)];
     expect(chips.length).toBeGreaterThan(3);
     const events = listChaosEvents();
     for (const [, pt, en] of chips) {

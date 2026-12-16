@@ -59,4 +59,10 @@ describe('chunk de entrada da landing (AD-160)', () => {
   it('o motor do palco fica fora do fecho estático', () => {
     expect(closure).not.toContain('client/src/landing/stage-engine.ts');
   });
+
+  it('a demo jogável (controle e motor) também fica fora: chega por import() quando aparece (AD-185)', () => {
+    expect(closure).not.toContain('client/src/landing/landing-demo.ts');
+    expect(closure).not.toContain('client/src/landing/demo-engine.ts');
+    expect(closure).not.toContain('client/src/landing/demo-copy.ts');
+  });
 });

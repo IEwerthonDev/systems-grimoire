@@ -1,6 +1,7 @@
 import { copy, copyHtml, isLandingLocale, type CopyKey, type LandingLocale } from './copy';
 import { ULTIMATUM_ENABLED } from './facts';
 import { mountHordeStage, type HordeStage } from './horde-stage';
+import type { LandingDemo } from './landing-demo';
 import { initialOf, safePictureUrl, type LandingUser } from './session';
 import { landingPath } from '../routing/routes';
 import { bindPaletteButton } from '../ui/palette-button';
@@ -11,6 +12,8 @@ export interface LandingOptions {
   onPlay(): void;
   /** "Ultimato": vai pra /play com o Ultimato do dia. */
   onPlayUltimato?(href: string): void;
+  /** CTA da demo (AD-185): vai pra /play com o tutorial da missão 1 (`href` traz o `?tutorial=`). */
+  onPlayHref?(href: string): void;
   /** Hover ou foco no CTA: baixa o jogo antes do clique. */
   onPrefetch?(): void;
   onLocaleChange?(locale: LandingLocale): void;
@@ -29,6 +32,8 @@ export interface Landing {
   setReturning(returning: boolean): void;
   show(): void;
   stage(): HordeStage;
+  /** Carrega e monta a demo jogável (AD-185); a landing também faz isso sozinha quando ela chega perto da tela. */
+  demo(): Promise<LandingDemo | null>;
   destroy(): void;
 }
 
@@ -105,9 +110,23 @@ export async function mountLanding(root: HTMLElement, options: LandingOptions): 
     applyCta();
     labelAvatar();
     stage?.setLocale(next);
+    demo?.setLocale(next);
   };
 
   let stage: HordeStage | null = null;
+  let demo: LandingDemo | null = null;
+  let demoLoad: Promise<LandingDemo | null> | null = null;
+  let destroyed = false;
+  const demoSection = root.querySelector<HTMLElement>('[data-demo]');
+  /* AD-185: a demo (controle + motor) é import dinâmico, como o motor do palco (AD-160) */
+  const loadDemo = (): Promise<LandingDemo | null> =>
+    (demoLoad ??= demoSection
+      ? import('./landing-demo').then((m) => {
+          if (destroyed) return null;
+          demo = m.mountLandingDemo(demoSection, { locale });
+          return demo;
+        })
+      : Promise.resolve(null));
   let user: LandingUser | null = null;
 
   const avatar = root.querySelector<HTMLAnchorElement>('[data-avatar]');
@@ -152,6 +171,20 @@ export async function mountLanding(root: HTMLElement, options: LandingOptions): 
       options.onPlayUltimato(ultimato.getAttribute('href') ?? '/play');
       return;
     }
+    const href = target.closest<HTMLAnchorElement>('[data-play-href]');
+    if (href && plain && options.onPlayHref) {
+      ev.preventDefault();
+      options.onPlayHref(href.getAttribute('href') ?? '/play');
+      return;
+    }
+    if (!demo && demoSection?.contains(target)) {
+      const act = target.closest<HTMLElement>('[data-demo-act]');
+      if (act) {
+        ev.preventDefault();
+        void loadDemo().then((d) => d?.dispatch(act.dataset.demoAct === 'release' ? { type: 'release' } : act.dataset.demoAct === 'replica' ? { type: 'addReplica' } : { type: 'reset' }));
+        return;
+      }
+    }
     const play = target.closest<HTMLAnchorElement>('[data-play]');
     if (play && plain) {
       ev.preventDefault();
@@ -166,7 +199,7 @@ export async function mountLanding(root: HTMLElement, options: LandingOptions): 
   };
   let prefetched = false;
   const onIntent = (ev: Event): void => {
-    if (prefetched || !(ev.target as Element).closest?.('[data-play], [data-play-ultimato]')) return;
+    if (prefetched || !(ev.target as Element).closest?.('[data-play], [data-play-ultimato], [data-play-href]')) return;
     prefetched = true;
     options.onPrefetch?.();
   };
@@ -184,6 +217,21 @@ export async function mountLanding(root: HTMLElement, options: LandingOptions): 
   }
 
   stage = mountHordeStage(root, { locale, still: options.still });
+
+  let demoIo: IntersectionObserver | null = null;
+  const onDemoIntent = (): void => void loadDemo();
+  if (demoSection) {
+    demoSection.addEventListener('focusin', onDemoIntent);
+    demoSection.addEventListener('pointerdown', onDemoIntent);
+    if (typeof IntersectionObserver === 'function') {
+      demoIo = new IntersectionObserver((entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        demoIo?.disconnect();
+        void loadDemo();
+      }, { rootMargin: '0px 0px 320px 0px' });
+      demoIo.observe(demoSection);
+    }
+  }
 
   /* a carta "Escolhida" sobe 10px quando a seção entra na tela, uma vez */
   const curses = root.querySelector<HTMLElement>('.lp-curses');
@@ -225,7 +273,13 @@ export async function mountLanding(root: HTMLElement, options: LandingOptions): 
     },
     show: () => stage?.relayout(),
     stage: () => stage!,
+    demo: loadDemo,
     destroy() {
+      destroyed = true;
+      demoIo?.disconnect();
+      demoSection?.removeEventListener('focusin', onDemoIntent);
+      demoSection?.removeEventListener('pointerdown', onDemoIntent);
+      demo?.destroy();
       root.removeEventListener('click', onClick);
       unbindPalette();
       root.removeEventListener('pointerover', onIntent);

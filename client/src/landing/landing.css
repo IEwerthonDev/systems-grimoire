@@ -1526,6 +1526,305 @@ html[data-auth='in'] [data-signin] {
   }
 }
 
+
+/* ── demo jogável (AD-185) ── */
+.lp-demo__board {
+  margin-top: 32px;
+  padding: 24px;
+  background: var(--g-crypt);
+  border: 1px solid var(--g-line-iron);
+  border-radius: var(--g-r-panel);
+}
+.lp-demo__steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+}
+.lp-demo__steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 4px;
+  border: 1px solid var(--g-line-iron);
+  border-radius: 999px;
+  color: var(--g-ash);
+  font-size: 14px;
+}
+.lp-demo__steps b {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--g-stone-hi);
+  font: 700 13px var(--g-font-mono);
+}
+.lp-demo__steps li[aria-current='step'] {
+  border-color: var(--g-arcane-hi);
+  color: var(--g-bone);
+}
+.lp-demo__steps li[aria-current='step'] b {
+  background: var(--g-arcane-hi);
+  color: var(--g-ink);
+}
+.lp-demo__steps li[data-done='true'] b {
+  background: var(--g-ok);
+  color: var(--g-ink);
+}
+.lp-demo__flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(40px, 72px) minmax(0, 1fr) minmax(40px, 72px) minmax(0, 1fr) minmax(40px, 72px) minmax(0, 1fr);
+  align-items: center;
+}
+.lp-demo__node {
+  --rc: var(--g-normal);
+  position: relative;
+  padding: 10px;
+  background: var(--g-abyss);
+  border: 1px solid color-mix(in srgb, var(--rc) 45%, var(--g-line-iron));
+  border-radius: var(--g-r-panel);
+}
+.lp-demo__node[data-rarity='magic'] {
+  --rc: var(--g-magic);
+}
+.lp-demo__node[data-rarity='rare'] {
+  --rc: var(--g-rare);
+}
+.lp-demo__node[data-rarity='unique'] {
+  --rc: var(--g-unique);
+}
+.lp-demo__node[data-state='warn'] {
+  border-color: var(--g-warn);
+}
+.lp-demo__node[data-state='hot'] {
+  border-color: var(--g-hot);
+  border-style: dashed;
+  box-shadow: 0 0 0 1px var(--g-hot);
+  background: var(--lp-blood-node);
+}
+.lp-demo__nhead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.lp-demo__socket {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--g-crypt);
+  border: 1px solid color-mix(in srgb, var(--rc) 50%, transparent);
+  color: var(--rc);
+}
+.lp-demo__socket svg {
+  width: 22px;
+  height: 22px;
+}
+.lp-demo__name {
+  font: 700 14px/1.15 var(--g-font-body);
+  color: var(--rc);
+  overflow-wrap: anywhere;
+}
+.lp-demo__reps {
+  font: 500 12px var(--g-font-mono);
+  color: var(--g-ash);
+}
+.lp-demo__vigor {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 8px;
+  align-items: center;
+}
+.lp-demo__num {
+  font: 500 12px var(--g-font-mono);
+  color: var(--g-ash);
+  white-space: nowrap;
+}
+.lp-demo__node[data-state='hot'] .lp-demo__num {
+  color: var(--g-hot);
+}
+.lp-demo__flag {
+  position: absolute;
+  top: -12px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: var(--g-r-ctl);
+  background: var(--g-hot);
+  color: var(--g-ink);
+  font: 700 12px/1.4 var(--g-font-body);
+}
+.lp-demo__flag svg {
+  width: 12px;
+  height: 12px;
+}
+.lp-demo__wire {
+  position: relative;
+  display: block;
+  height: 2px;
+  margin: 0 6px;
+  background: var(--g-line-rune);
+}
+.lp-demo__wire[data-hot='true'] {
+  background: var(--g-hot);
+}
+.lp-demo__wire i {
+  position: absolute;
+  top: -2px;
+  left: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--g-parchment);
+  opacity: 0;
+}
+.lp-demo__wrps {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 500 11px var(--g-font-mono);
+  color: var(--g-ash);
+  white-space: nowrap;
+}
+.lp-demo__talk {
+  margin-top: 24px;
+  min-height: 5.2em;
+}
+.lp-demo__say {
+  font-size: 18px;
+  line-height: 1.45;
+  color: var(--g-bone);
+}
+.lp-demo__do {
+  margin-top: 6px;
+  color: var(--g-ash);
+}
+.lp-demo[data-phase='won'] .lp-demo__say {
+  color: var(--g-ok);
+}
+.lp-demo[data-phase='down'] .lp-demo__say {
+  color: var(--g-hot);
+}
+.lp-demo__acts {
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.lp-demo__acts .lp-btn[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.lp-demo__acts svg {
+  width: 14px;
+  height: 14px;
+}
+.lp-demo__legend {
+  margin-top: 16px;
+  font-size: 13px;
+  color: var(--g-ash);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lp-demo .lp-meter > span {
+    transition: width 600ms ease-out, background-color 300ms;
+  }
+  .lp-demo[data-horde='on'] .lp-demo__wire i {
+    animation: lp-demo-flow 1.1s linear infinite;
+  }
+  .lp-demo[data-horde='on'] .lp-demo__wire i:nth-child(2) {
+    animation-delay: -0.37s;
+  }
+  .lp-demo[data-horde='on'] .lp-demo__wire i:nth-child(3) {
+    animation-delay: -0.74s;
+  }
+  .lp-demo__node[data-down='true'] {
+    animation: lp-demo-fall 520ms ease-in both;
+  }
+}
+@keyframes lp-demo-flow {
+  from {
+    left: 0;
+    opacity: 1;
+  }
+  to {
+    left: calc(100% - 6px);
+    opacity: 1;
+  }
+}
+@keyframes lp-demo-fall {
+  0%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translateX(-4px);
+  }
+  40% {
+    transform: translateX(4px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateY(3px) rotate(-1.5deg);
+  }
+}
+@media (max-width: 760px) {
+  .lp-demo__board {
+    padding: 16px;
+  }
+  .lp-demo__flow {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 320px;
+  }
+  .lp-demo__wire {
+    width: 2px;
+    height: 28px;
+    margin: 0 auto;
+  }
+  .lp-demo__wire i {
+    top: 0;
+    left: -2px;
+  }
+  .lp-demo__wrps {
+    bottom: auto;
+    top: 50%;
+    left: 12px;
+    transform: translateY(-50%);
+  }
+  .lp-demo__say {
+    font-size: 16px;
+  }
+  .lp-demo__acts .lp-btn {
+    flex: 1 1 100%;
+  }
+}
+@keyframes lp-demo-flow-down {
+  from {
+    top: 0;
+    opacity: 1;
+  }
+  to {
+    top: calc(100% - 6px);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (max-width: 760px) {
+  .lp-demo[data-horde='on'] .lp-demo__wire i {
+    animation-name: lp-demo-flow-down;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   #landing *,
   #landing *::before,

@@ -4,6 +4,8 @@ import { LANDING_FACTS } from './facts';
 import { PAGE_PATHS } from '../pages/copy';
 import { RUNES_INDEX_PATH } from '../runes/paths';
 import { paletteButtonMarkup } from '../ui/palette-button';
+import { demoCopy, type DemoCopyKey } from './demo-copy';
+import { DEMO_RPS, DEMO_TUTORIAL_ENTRY } from './demo-script';
 
 export const SITE_URL = 'https://systems-grimoire.vercel.app';
 export const REPO_URL = 'https://github.com/IEwerthonDev/systems-grimoire';
@@ -19,6 +21,41 @@ export const LANDING_STAGE_NODES = [
   { id: 'db', type: 'sql_db', name: 'Banco SQL', rarity: 'unique' },
   { id: 'mq', type: 'message_queue', name: 'Fila', rarity: 'rare' },
 ] as const;
+
+/** Seção da demo jogável (AD-185): estática e bilíngue; `landing-demo.ts` chega sob demanda e dá vida. */
+export function renderDemoMarkup(locale: LandingLocale): string {
+  const bi = (key: DemoCopyKey, vars: Record<string, string | number> = {}, tag = 'span', attrs = ''): string => {
+    const pt = demoCopy('pt-BR', key, { ...vars, rps: fmt('pt-BR', DEMO_RPS) });
+    const en = demoCopy('en', key, { ...vars, rps: fmt('en', DEMO_RPS) });
+    return `<${tag}${attrs ? ` ${attrs}` : ''} data-pt="${escapeHtml(pt)}" data-en="${escapeHtml(en)}">${escapeHtml(locale === 'en' ? en : pt)}</${tag}>`;
+  };
+  const node = (id: 'users' | 'lb' | 'app' | 'db', type: string, rarity: string, name: string): string => `
+<div class="lp-demo__node" data-id="${id}" data-rarity="${rarity}" data-state="idle" data-testid="landing-demo-node-${id}">
+<span class="lp-demo__flag" hidden>${glyphMarkup('ui-flame', '')}${bi('down')}</span>
+<div class="lp-demo__nhead"><span class="lp-demo__socket">${glyphMarkup(`rune-${type}`, '')}</span><span class="lp-demo__name">${name}${id === 'app' ? ' <span class="lp-demo__reps" data-testid="landing-demo-reps">×1</span>' : ''}</span></div>
+<div class="lp-demo__vigor"><div class="lp-meter"><span></span></div><span class="lp-demo__num">${id === 'users' ? '0 req/s' : '0%'}</span></div>
+</div>`;
+  const wire = (edge: string): string => `<span class="lp-demo__wire" data-edge="${edge}" aria-hidden="true"><i></i><i></i><i></i><b class="lp-demo__wrps"></b></span>`;
+  const step = (n: 1 | 2 | 3): string => `<li data-step="${n}"${n === 1 ? ' aria-current="step"' : ''}><b>${n}</b>${bi(`s${n}`)}</li>`;
+  return `<section class="lp-sec lp-demo" id="demo" aria-labelledby="lp-h-demo" data-demo data-phase="idle" data-testid="landing-demo">
+<div class="lp-demo__head">${bi('h2', {}, 'h2', 'id="lp-h-demo"')}${bi('lede', {}, 'p', 'class="lp-lede"')}</div>
+<div class="lp-demo__board">
+<ol class="lp-demo__steps">${step(1)}${step(2)}${step(3)}</ol>
+<div class="lp-demo__flow">${node('users', 'client_web', 'normal', bi('users'))}${wire('users-lb')}${node('lb', 'load_balancer', 'magic', 'Load Balancer')}${wire('lb-app')}${node('app', 'app_server', 'rare', 'App Server')}${wire('app-db')}${node('db', 'sql_db', 'unique', bi('db'))}</div>
+<div class="lp-demo__talk">
+${bi('idleSay', {}, 'p', 'class="lp-demo__say" aria-live="polite" data-testid="landing-demo-say"')}
+${bi('idleDo', {}, 'p', 'class="lp-demo__do" data-testid="landing-demo-do"')}
+</div>
+<div class="lp-demo__acts">
+<button type="button" class="lp-btn lp-btn--primary" data-demo-act="release" data-testid="landing-demo-release">${glyphMarkup('ui-play', '')}${bi('release')}<span class="lp-mono" data-pt="${fmt('pt-BR', DEMO_RPS)} req/s" data-en="${fmt('en', DEMO_RPS)} req/s">${fmt(locale, DEMO_RPS)} req/s</span></button>
+<button type="button" class="lp-btn" data-demo-act="replica" data-testid="landing-demo-replica" disabled>${bi('replica')}</button>
+<a class="lp-btn lp-btn--primary" href="${DEMO_TUTORIAL_ENTRY}" data-play-href data-testid="landing-demo-cta" hidden>${glyphMarkup('ui-play', '')}${bi('cta')}</a>
+<button type="button" class="lp-btn lp-btn--ghost" data-demo-act="reset" data-testid="landing-demo-reset" hidden>${bi('reset')}</button>
+</div>
+${bi('legend', {}, 'p', 'class="lp-demo__legend"')}
+</div>
+</section>`;
+}
 
 export interface LandingMarkupOptions {
   locale: LandingLocale;
@@ -110,6 +147,7 @@ ${k('fine', 'p', 'class="lp-fine"')}
 <p class="lp-ctl__msg" id="lp-msg" aria-live="polite" data-testid="landing-readout"></p>
 </div>
 </section>
+${renderDemoMarkup(locale)}
 
 <div class="lp-band">
 <section class="lp-sec lp-inc" aria-labelledby="lp-h-inc">
