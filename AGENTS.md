@@ -10,7 +10,9 @@ Inspired by [System Design Playground](https://system-design-playground.replit.a
 
 ## How we work
 
-Features are built with **TLC Spec-Driven Development** (`tlc-spec-driven` skill):
+Features are built with **TLC Spec-Driven Development**. The skill is in
+`~/.agents/skills/tlc-spec-driven/SKILL.md`; Claude Code does not load that folder on its
+own, so read the file before starting a feature.
 
 1. **Specify** → `.specs/features/[feature]/spec.md`
 2. **Design** → `.specs/features/[feature]/design.md` (Large/Complex only)
@@ -28,8 +30,8 @@ Read `.specs/STATE.md` before any architectural decision. Active `AD-NNN` entrie
 
 ## Git remote (SSH only)
 
-- Remote URL **must** use SSH: `git@github.com:IEwerthonDev/system-design-quest.git`
-- Do **not** switch `origin` to HTTPS; push/fetch/PR via SSH
+- Remote URL uses SSH: `git@github.com:IEwerthonDev/system-design-quest.git`
+- Keep `origin` on SSH; push and fetch are set up for it
 - Repo: https://github.com/IEwerthonDev/system-design-quest (browse only)
 
 ## Testing principles
@@ -37,19 +39,9 @@ Read `.specs/STATE.md` before any architectural decision. Active `AD-NNN` entrie
 1. **Tests derive from spec acceptance criteria** — never mirror implementation
 2. **WebGL is not testable in Vitest** — assert via `window.__GAME_STATE__` and serialized `ArchitectureGraph`
 3. **One atomic commit per task** — never batch
-4. **Gate must pass** before task is done — test runner decides, not self-assessment
+4. **Gate must pass** before a task is done: `npm run lint`, `npm run test`, `npm run build`. Run `npm run test:e2e` once at the end of the feature
 5. **Deterministic tests** — no wall-clock sleeps; inject time for animations
 6. **Fast tests** — >10s per test file is a defect
-
-## Project structure (target)
-
-```
-client/          # Vite + Three.js canvas + DOM UI panels
-server/          # Fastify API (judge, leaderboard)
-libs/shared/     # Types, problem definitions, validation
-.specs/          # Spec-driven docs
-docs/            # Roadmap, component catalog
-```
 
 ## Key patterns (from nj-mmo)
 
@@ -61,4 +53,4 @@ docs/            # Roadmap, component catalog
 
 ## Current phase
 
-**Fases 0–4 complete** — active feature: `polish` (Fase 5). See `.specs/STATE.md` Handoff.
+See the Handoff section of `.specs/STATE.md`.
