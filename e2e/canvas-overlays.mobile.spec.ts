@@ -28,7 +28,7 @@ const rectOf = (page: Page, testId: string) =>
     return r.width > 0 ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null;
   }, testId);
 
-test('runas novas nunca ficam por baixo do cartão de combate e sobrevivem ao "Bora"', async ({ page }) => {
+test('runas novas nunca ficam por baixo do cartão de combate e sobrevivem ao "Entendi"', async ({ page }) => {
   await openRateLimiter(page);
   await page.getByTestId('problem-study-rate-limiter').click();
   await expect(page.getByTestId('combat-intro')).toBeVisible();

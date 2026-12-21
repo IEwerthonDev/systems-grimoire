@@ -71,10 +71,14 @@ for (const size of SIZES) {
       const intro = page.getByTestId('ultimato-intro');
       await expect(intro).toBeVisible();
       await expect(intro).toHaveAttribute('role', 'status');
-      await expect(intro).toBeHidden({ timeout: 9000 });
+      /* AD-190: é recado, não some sozinho; Esc fecha */
+      await page.evaluate(() => new Promise((r) => setTimeout(r, 6000)));
+      await expect(intro).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(intro).toHaveCount(0);
     });
 
-    test('Quadro: os dois cartões lado a lado (empilhados em pé), Ultimato aberto sem selo, aviso some e não bloqueia', async ({ page }) => {
+    test('Quadro: os dois cartões lado a lado (empilhados em pé), Ultimato aberto sem selo, aviso fecha no × e não bloqueia', async ({ page }) => {
       await fresh(page);
       await page.goto('/play');
       await expect(page.getByTestId('library-modes')).toBeVisible();
