@@ -1,3 +1,4 @@
+import { readingMs } from './reading-time';
 import type { RoundRecord, RunState, Ruleset, WaveResult, WaveSegment, WaveSoFar } from '@sdq/shared';
 import { t, tReplace } from '../i18n/t';
 import { motionChoice } from '../vfx/motion';
@@ -141,7 +142,6 @@ function injectStyles(): void {
 export function mountRogueWave(host: HTMLElement, options: RogueWaveOptions = {}): RogueWave {
   injectStyles();
   const reduced = options.reducedMotion ?? defaultReduced;
-  const lingerMs = options.lingerMs ?? 6000;
   const timer = options.timer ?? { setTimeout: (fn: () => void, ms: number) => window.setTimeout(fn, ms), clearTimeout: (h: unknown) => window.clearTimeout(h as number) };
 
   const root = document.createElement('div');
@@ -318,6 +318,7 @@ export function mountRogueWave(host: HTMLElement, options: RogueWaveOptions = {}
       action.title = t('rogueWave.close');
       drawnFor = null;
       if (lingerHandle !== null) timer.clearTimeout(lingerHandle);
+      const lingerMs = options.lingerMs ?? readingMs(result.textContent ?? '');
       lingerHandle = lingerMs > 0 ? timer.setTimeout(() => {
         lingerHandle = null;
         root.dispatchEvent(new CustomEvent('sdq:rogue-wave-linger-end'));

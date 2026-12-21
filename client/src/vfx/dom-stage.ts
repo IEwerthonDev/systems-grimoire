@@ -1,3 +1,4 @@
+import { readingMs } from '../ui/reading-time';
 import type { BlueprintCanvas } from '../blueprint/blueprint-canvas';
 import { t, tReplace } from '../i18n/t';
 import { FX_STYLES, REDUCE_MOTION_CSS } from './dom-stage-styles';
@@ -13,8 +14,6 @@ const EASE_OUT = 'cubic-bezier(.22,1,.36,1)';
 const EASE_IN = 'cubic-bezier(.55,0,1,.45)';
 const EASE_STAMP = 'cubic-bezier(.34,1.4,.64,1)';
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const STATUS_MS = 4200;
-const STATUS_REDUCED_MS = 7000;
 const STATUS_MIN_MS = 2200;
 
 const TONE: Record<string, string> = { arcane: 'var(--g-arcane-hi)', gold: 'var(--g-rare)', hot: 'var(--g-hot)', bone: 'var(--g-bone)' };
@@ -257,7 +256,7 @@ export function createDomStage(options: DomStageOptions): DomStage {
       now: () => performance.now(),
       setTimeout: (fn, ms) => setTimeout(fn, ms),
       clearTimeout: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
-      readMs: () => (options.reduced() ? STATUS_REDUCED_MS : STATUS_MS),
+      readMs: (text) => readingMs(text),
       minMs: STATUS_MIN_MS,
     },
   );

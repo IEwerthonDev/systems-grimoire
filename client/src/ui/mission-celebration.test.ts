@@ -5,7 +5,8 @@ import { resetSessionStore, setGraph } from '../session/session-store';
 import { manualClock, type ManualClock } from '../mission/manual-clock';
 import { toCanvas, withAppReplicas, withoutCache } from '../mission/test-fixtures';
 import { setLocale } from '../i18n/locale';
-import { mountMissionCelebration, TOAST_MS, TOAST_REDUCED_MS } from './mission-celebration';
+import { mountMissionCelebration } from './mission-celebration';
+import { readingMs } from './reading-time';
 import * as gameSounds from '../audio/game-sounds';
 
 const GREAT = MISSION_FIXTURES['url-shortener/great']!;
@@ -56,7 +57,7 @@ describe('goal celebration (M-14)', () => {
     clock.advance(250);
     expect(q('goal-announcer')!.textContent).toBe('Meta 4 de 5 cumprida: Lembrar o que é lido. Pode concluir a missão.');
     expect(q('goal-toast')!.textContent).toContain('Pode concluir a missão');
-    clock.advance(TOAST_MS);
+    clock.advance(readingMs(q('goal-toast')!.textContent ?? ''));
     expect(q('goal-toast')!.hidden).toBe(true);
 
     setGraph(withoutCache(GREAT));
@@ -66,15 +67,17 @@ describe('goal celebration (M-14)', () => {
     expect(q('goal-toast')!.hidden).toBe(true);
   });
 
-  it('with reduced motion the notice stays 4 s; the sound only plays through the player setting', () => {
+  it('the notice stays 5 s plus 60 ms per character (AD-190); the sound only plays through the player setting', () => {
     const sound = vi.fn();
     const c = mountMissionCelebration(container, { clock, reducedMotion: () => true, playSound: sound });
     c.goalDone({ index: 1, total: 5, title: 'Quem pede', next: { index: 2, title: 'Onde mora o link' } });
     expect(sound).toHaveBeenCalledTimes(1);
-    clock.advance(TOAST_MS);
+    const text = q('goal-toast')!.textContent ?? '';
+    expect(text.length).toBeGreaterThan(20);
+    clock.advance(readingMs(text) - 1);
     expect(q('goal-toast')!.hidden).toBe(false);
     expect(q('goal-toast')!.dataset.reduced).toBe('true');
-    clock.advance(TOAST_REDUCED_MS - TOAST_MS);
+    clock.advance(1);
     expect(q('goal-toast')!.hidden).toBe(true);
   });
 

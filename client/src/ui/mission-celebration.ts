@@ -1,3 +1,4 @@
+import { hideAfterReading } from './reading-time';
 import { playGameSound } from '../audio/game-sounds';
 import { t, tReplace } from '../i18n/t';
 import { publishFx } from '../vfx/fx-bus';
@@ -30,8 +31,6 @@ export interface MissionCelebration {
   destroy(): void;
 }
 
-export const TOAST_MS = 2500;
-export const TOAST_REDUCED_MS = 4000;
 
 function injectStyles(): void {
   if (document.getElementById('sdq-goal-toast-styles')) return;
@@ -93,7 +92,7 @@ export function mountMissionCelebration(host: HTMLElement, options: MissionCeleb
   root.append(toast, live);
   host.append(root);
 
-  let hideHandle: unknown = null;
+  let hideHandle: { cancel(): void } | null = null;
   const show = (head: string, title: string, sub: string | null): void => {
     const b = document.createElement('b');
     b.textContent = head;
@@ -108,11 +107,11 @@ export function mountMissionCelebration(host: HTMLElement, options: MissionCeleb
     toast.replaceChildren(...parts);
     toast.hidden = false;
     toast.dataset.reduced = String(reduced());
-    if (hideHandle != null) clock.clearTimeout(hideHandle);
-    hideHandle = clock.setTimeout(() => {
+    hideHandle?.cancel();
+    hideHandle = hideAfterReading(toast, toast.textContent ?? '', () => {
       hideHandle = null;
       toast.hidden = true;
-    }, reduced() ? TOAST_REDUCED_MS : TOAST_MS);
+    }, clock);
   };
 
   return {
@@ -142,12 +141,12 @@ export function mountMissionCelebration(host: HTMLElement, options: MissionCeleb
       publishFx({ kind: 'mission.objective.met' });
     },
     hide() {
-      if (hideHandle != null) clock.clearTimeout(hideHandle);
+      hideHandle?.cancel();
       hideHandle = null;
       toast.hidden = true;
     },
     destroy() {
-      if (hideHandle != null) clock.clearTimeout(hideHandle);
+      hideHandle?.cancel();
       root.remove();
     },
   };

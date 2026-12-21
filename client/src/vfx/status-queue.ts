@@ -10,7 +10,7 @@ export interface StatusQueueOptions {
   setTimeout(fn: () => void, ms: number): unknown;
   clearTimeout(handle: unknown): void;
   /** How long a line stays when nothing comes after it. */
-  readMs: () => number;
+  readMs: (text: string) => number;
   /** A line is not replaced before this: what comes sooner waits its turn. */
   minMs: number;
   /** Lines waiting at most; the oldest waiting one goes first when full. */
@@ -51,7 +51,7 @@ export function createStatusQueue(
     showing = true;
     currentText = text;
     shownAt = options.now();
-    arm(waiting.length > 0 ? options.minMs : options.readMs(), next);
+    arm(waiting.length > 0 ? options.minMs : options.readMs(text), next);
   };
 
   return {

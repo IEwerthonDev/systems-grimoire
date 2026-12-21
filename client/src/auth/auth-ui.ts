@@ -1,3 +1,4 @@
+import { hideAfterReading } from '../ui/reading-time';
 import type { AuthMeResponse, DesignSessionRecord } from '@sdq/shared';
 import { t } from '../i18n/t';
 import { getLocale, LOCALE_CHANGE_EVENT } from '../i18n/locale';
@@ -287,25 +288,25 @@ export function mountAuthUi(
 
   let me: AuthMeResponse | null = null;
   let toastEl: HTMLElement | null = null;
-  let toastTimer = 0;
+  let toastTimer: { cancel(): void } | null = null;
   let nickModal: HTMLElement | null = null;
   let mergeModal: HTMLElement | null = null;
   let destroyed = false;
 
   const showToast = (message: string, kind: 'info' | 'error' = 'info'): void => {
     toastEl?.remove();
-    if (toastTimer) {
-      window.clearTimeout(toastTimer);
-    }
-    toastEl = document.createElement('div');
-    toastEl.className = `sdq-auth__toast${kind === 'error' ? ' sdq-auth__toast--error' : ''}`;
-    toastEl.setAttribute('data-testid', 'auth-toast');
-    toastEl.textContent = message;
-    document.body.append(toastEl);
-    toastTimer = window.setTimeout(() => {
-      toastEl?.remove();
-      toastEl = null;
-    }, 4200);
+    toastTimer?.cancel();
+    const el = document.createElement('div');
+    el.className = `sdq-auth__toast${kind === 'error' ? ' sdq-auth__toast--error' : ''}`;
+    el.setAttribute('data-testid', 'auth-toast');
+    el.setAttribute('role', 'status');
+    el.textContent = message;
+    document.body.append(el);
+    toastEl = el;
+    toastTimer = hideAfterReading(el, message, () => {
+      el.remove();
+      if (toastEl === el) toastEl = null;
+    });
   };
 
   const applyMe = (next: AuthMeResponse): void => {
@@ -622,9 +623,7 @@ export function mountAuthUi(
     destroy: () => {
       destroyed = true;
       window.removeEventListener(LOCALE_CHANGE_EVENT, onLocaleChange);
-      if (toastTimer) {
-        window.clearTimeout(toastTimer);
-      }
+      toastTimer?.cancel();
       toastEl?.remove();
       closeNickModal();
       closeMergeModal();
