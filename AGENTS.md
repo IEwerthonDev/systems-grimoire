@@ -30,9 +30,9 @@ Read `.specs/STATE.md` before any architectural decision. Active `AD-NNN` entrie
 
 ## Git remote (SSH only)
 
-- Remote URL uses SSH: `git@github.com:IEwerthonDev/system-design-quest.git`
+- Remote URL uses SSH: `git@github.com:IEwerthonDev/systems-grimoire.git`
 - Keep `origin` on SSH; push and fetch are set up for it
-- Repo: https://github.com/IEwerthonDev/system-design-quest (browse only)
+- Repo: https://github.com/IEwerthonDev/systems-grimoire (browse only)
 
 ## Testing principles
 
