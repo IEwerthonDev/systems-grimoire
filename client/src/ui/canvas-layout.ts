@@ -106,6 +106,8 @@ export interface CanvasLayout {
   setRailBadge(id: LeftPanelId, count: number): void;
   setActive(active: boolean): void;
   selectTab(id: CanvasTabId): void;
+  /** Opens the side panel (the sheet on the phone) on this tab, without moving focus (AD-191). */
+  revealTab(id: CanvasTabId): void;
   getSelectedTab(): CanvasTabId | null;
   setPanelOpen(open: boolean): void;
   isPanelOpen(): boolean;
@@ -2055,6 +2057,11 @@ export function mountCanvasLayout(shell: HTMLElement, options: MountCanvasLayout
       capacityMission.textContent = mission ? ` · ${mission.text}` : '';
       capacityMission.dataset.short = String(Boolean(mission?.short));
       capacity.dataset.over = String(over);
+    },
+    revealTab(id) {
+      if (isPhone()) setSheet(true, { focus: false });
+      else if (!panelOpen) setPanelOpen(true);
+      selectTab(id);
     },
     setMissionGoal(text) {
       capacityGoal.hidden = !text;

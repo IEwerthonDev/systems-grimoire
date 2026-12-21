@@ -21,7 +21,7 @@ export interface DuelActionOptions {
 
 function emptyNotice(host: HTMLElement): void {
   host.querySelector('[data-testid="duel-empty"]')?.remove();
-  showAppNotice(host, t('duel.empty'), { testId: 'duel-empty', closeLabel: t('notice.close'), timeoutMs: 6000 }).classList.add('sdq-app-notice--canvas');
+  showAppNotice(host, t('duel.empty'), { testId: 'duel-empty', closeLabel: t('notice.close'), autoHide: true }).classList.add('sdq-app-notice--canvas');
 }
 
 /** "Desafiar para duelo" (AD-178): a janela vem por import dinâmico, a entrada do /play não paga por ela. */

@@ -1,3 +1,4 @@
+import { closeOnEscape } from '../ui/teaching-card';
 import { bossTotalTraffic, type BossEncounter } from '@sdq/shared';
 import { getLocale } from '../i18n/locale';
 import { t, tReplace } from '../i18n/t';
@@ -26,7 +27,6 @@ export interface BossHud {
   destroy(): void;
 }
 
-const INTRO_MS = 6000;
 /** Cards from before the fight that would sit under the entrance card. */
 const STALE_CARDS = ['combat-intro-close', 'rune-unlock-close'];
 
@@ -176,13 +176,13 @@ export function mountBossHud(host: HTMLElement, options: BossHudOptions): BossHu
 
   host.append(bar, intro, end);
 
-  let introTimer: number | null = null;
+  let releaseIntro: () => void = () => undefined;
   const syncRoot = (): void => {
     document.documentElement.classList.toggle('sdq-boss-on', !bar.hidden);
   };
   const hideIntro = (): void => {
-    if (introTimer != null) window.clearTimeout(introTimer);
-    introTimer = null;
+    releaseIntro();
+    releaseIntro = () => undefined;
     intro.hidden = true;
   };
   go.addEventListener('click', hideIntro);
@@ -247,8 +247,8 @@ export function mountBossHud(host: HTMLElement, options: BossHudOptions): BossHu
       fillIntro();
       intro.dataset.still = String(options.still());
       intro.hidden = false;
-      if (introTimer != null) window.clearTimeout(introTimer);
-      introTimer = window.setTimeout(hideIntro, INTRO_MS);
+      releaseIntro();
+      releaseIntro = closeOnEscape(intro, hideIntro);
     },
     hideIntro,
     render(view) {

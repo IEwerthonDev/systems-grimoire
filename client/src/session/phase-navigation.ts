@@ -90,7 +90,7 @@ import { loadProgressState } from '../storage/progress';
 import { mountDiagnosisCheck } from '../diagnosis/diagnosis-check';
 import type { DailyDiagnosis } from '../diagnosis/daily-diagnosis';
 import { currentGoal, goalStatusText, openGoalTitles } from '../mission/goal-status';
-import { createMissionTracker, type MissionChange, type MissionClock, type MissionSnapshot, type MissionTracker } from '../mission/mission-tracker';
+import { createMissionTracker, windowClock, type MissionChange, type MissionClock, type MissionSnapshot, type MissionTracker } from '../mission/mission-tracker';
 import { mountFindingsPanel } from '../ui/findings-panel';
 import { mountWorkloadPanel } from '../ui/workload-panel';
 import { mountMentorPanel } from '../ui/mentor-panel';
@@ -109,6 +109,8 @@ import { mountComponentPanel } from '../ui/component-panel';
 import { mountLoadPopover } from '../ui/load-popover';
 import { mountPlanBonusCard } from '../ui/plan-bonus-card';
 import { showCombatIntro } from '../ui/combat-intro';
+import { createStuckWatch } from '../mission/stuck-offer';
+import { forgetTips, hasTip, onTipsChange, rememberTip, rereadTip, tipClosed } from '../ui/teaching-card';
 import { flowLayout } from '../blueprint/flow-layout';
 import { mountBriefStep } from '../ui/brief-step';
 import { mountContractPanel } from '../ui/contract-panel';
@@ -318,6 +320,7 @@ export function mountPhaseNavigation(
   if (mode === 'rogue' && !options.rogue) throw new Error('Ultimato needs a run controller');
   const isSandbox = mode === 'sandbox' || mode === 'rogue' || problemId === SANDBOX_PROBLEM_ID;
   const guidedMode = options.guidedMode ?? false;
+  forgetTips();
   const problem = getProblem(isSandbox ? SANDBOX_PROBLEM_ID : problemId);
   if (!problem) {
     throw new Error(`Unknown problem: ${problemId}`);
@@ -663,7 +666,7 @@ export function mountPhaseNavigation(
   /* Ultimato (RG-02, RG-05): no locked type reaches the canvas by any path; the Juramento guards deletes. */
   const showRogueNotice = (message: string, testId: string): void => {
     shell.querySelector(`[data-testid="${testId}"]`)?.remove();
-    showAppNotice(shell, message, { testId, closeLabel: t('notice.close'), timeoutMs: 6000 }).classList.add('sdq-app-notice--canvas');
+    showAppNotice(shell, message, { testId, closeLabel: t('notice.close'), autoHide: true }).classList.add('sdq-app-notice--canvas');
   };
   const onLockedDrop = (event: Event): void => {
     const type = (event as CustomEvent<{ type?: ComponentType }>).detail?.type;
@@ -942,6 +945,56 @@ export function mountPhaseNavigation(
   simControlsRef.current = simControls;
 
   let submittedOnce = Boolean(getJudgeResult());
+  /* AD-191: "Pedir uma dica ao Mentor" ao lado da meta; a oferta quando empaca nunca chama a IA sozinha */
+  let mentorOffer: string | null = null;
+  let mentorOffers = 0;
+  const stuck = createStuckWatch();
+  const stuckClock = options.missionClock ?? windowClock;
+  let stuckHandle: unknown = null;
+  const publishMentorOffer = (): void => {
+    const state = getGameState().mission;
+    if (!state || !mission || state.id !== mission.id) return;
+    state.mentorOffer = mentorOffer;
+    state.mentorOffers = mentorOffers;
+  };
+  const offerMentor = (stepId: string | null): void => {
+    if (!stepId || mentorPanel == null) return;
+    mentorOffer = stepId;
+    mentorOffers += 1;
+    publishMentorOffer();
+    if (lastMissionSnap) missionPanel?.render(lastMissionSnap);
+  };
+  const armStuck = (): void => {
+    if (stuckHandle != null) stuckClock.clearTimeout(stuckHandle);
+    stuckHandle = null;
+    const due = stuck.dueAt();
+    if (due == null || mentorPanel == null) return;
+    stuckHandle = stuckClock.setTimeout(() => {
+      stuckHandle = null;
+      if (!shell.isConnected) return;
+      offerMentor(stuck.tick(now()));
+      armStuck();
+    }, Math.max(1000, due - now()));
+  };
+  const watchStuck = (snap: MissionSnapshot): void => {
+    if (mentorPanel == null) return;
+    const stepId = snap.evaluation.currentStepId;
+    if (mentorOffer && mentorOffer !== stepId) mentorOffer = null;
+    const held = snap.evaluation.gauges.find((g) => g.metric === 'capacityFactor')?.value ?? null;
+    const before = stuck.dueAt();
+    offerMentor(stuck.observe({ stepId, held, now: now() }));
+    publishMentorOffer();
+    if (stuck.dueAt() !== before || stuckHandle == null) armStuck();
+  };
+  const askMentorHint = (): void => {
+    if (!mentorPanel) return;
+    if (mentorOffer) {
+      mentorOffer = null;
+      publishMentorOffer();
+    }
+    canvasLayoutRef.current?.revealTab('mentor');
+    mentorPanel.askHint();
+  };
   const missionPanel: MissionPanel | null = mission
     ? mountMissionPanel({
         mission,
@@ -955,8 +1008,23 @@ export function mountPhaseNavigation(
           recordProgress({ kind: 'hint', problemId, level, at: new Date(now()).toISOString() });
         },
         onShowOnCanvas: (focus, snap) => showMissionFocus(focus, snap),
+        tips: { has: hasTip, reread: () => void rereadTip() },
+        ...(!isRogue && !isInterview
+          ? {
+              mentor: {
+                ask: () => askMentorHint(),
+                offered: () => mentorOffer,
+                dismiss: () => {
+                  mentorOffer = null;
+                  publishMentorOffer();
+                  if (lastMissionSnap) missionPanel?.render(lastMissionSnap);
+                },
+              },
+            }
+          : {}),
       })
     : null;
+  const unsubscribeTips = missionPanel ? onTipsChange(() => lastMissionSnap && missionPanel.render(lastMissionSnap)) : () => undefined;
   const contract = !isSandbox && !isRogue
     ? createMissionContract({ problem, mission: mission ?? null, getGraph, getRequirements, getLocale, clock: options.missionClock, isActive: () => shell.isConnected && getSession() !== null })
     : null;
@@ -1059,6 +1127,7 @@ export function mountPhaseNavigation(
   let refreshInspectorEmpty: () => void = () => undefined;
   let combatIntroShown = false;
   let combatIntro: HTMLElement | null = null;
+  let combatIntroStep: string | null = null;
   let afterCombatIntro: () => void = () => undefined;
   /** Game HUD (AD-114): the horde bar under "Carga da missão" follows the drawing. */
   let syncHordeHud: () => void = () => undefined;
@@ -1075,6 +1144,7 @@ export function mountPhaseNavigation(
   };
   const onMissionUpdate = (snap: MissionSnapshot, change: MissionChange): void => {
     lastMissionSnap = snap;
+    watchStuck(snap);
     missionPanel?.render(snap, change.newlyDone);
     syncMissionChrome();
     syncHordeHud();
@@ -1082,14 +1152,27 @@ export function mountPhaseNavigation(
       combatIntroShown = true;
       const held = snap.evaluation.gauges.find((g) => g.metric === 'capacityFactor')?.value ?? null;
       const burning = combatOpening && held != null && held < 1;
-      combatIntro = showCombatIntro(shell, {
-        title: burning ? t('combat.title') : null,
-        body: burning
-          ? tReplace(`${tutorial ? 'combat.bodyTutorial' : 'combat.body'}${isTouchLayout() ? 'Phone' : ''}`, { pct: Math.round(Math.max(0, held) * 100) })
-          : t(isTouchLayout() ? 'combat.bodyEmptyPhone' : 'combat.bodyEmpty'),
-        timeoutMs: 12000,
-        onClose: () => afterCombatIntro(),
-      });
+      const title = burning ? t('combat.title') : null;
+      const body = burning
+        ? tReplace(`${tutorial ? 'combat.bodyTutorial' : 'combat.body'}${isTouchLayout() ? 'Phone' : ''}`, { pct: Math.round(Math.max(0, held) * 100) })
+        : t(isTouchLayout() ? 'combat.bodyEmptyPhone' : 'combat.bodyEmpty');
+      const open = (): HTMLElement => {
+        combatIntro = showCombatIntro(shell, {
+          title,
+          body,
+          onClose: () => {
+            tipClosed('combat-intro');
+            afterCombatIntro();
+          },
+        });
+        rememberTip('combat-intro', combatIntro, () => (shell.isConnected && getSession()?.phase === 'canvas' ? open() : null));
+        return combatIntro;
+      };
+      open();
+      combatIntroStep = snap.evaluation.currentStepId;
+    } else if (tutorial && combatIntro?.isConnected && combatIntroStep !== snap.evaluation.currentStepId) {
+      /* AD-190: o passo seguinte do tutorial começou pela ação do jogador; a dica sai e fica para reler */
+      combatIntro.querySelector<HTMLButtonElement>('[data-testid="combat-intro-close"]')?.click();
     }
     if (tutorial) {
       setGuidedStep(snap.evaluation.currentStepId);
@@ -1184,6 +1267,15 @@ export function mountPhaseNavigation(
         },
         onAsk: () => {
           if (!isSandbox) recordProgress({ kind: 'hint', problemId, level: 3, at: new Date(now()).toISOString() });
+        },
+        ruleHint: () => {
+          const loc = getLocale();
+          const stepId = lastMissionSnap?.evaluation.currentStepId;
+          const step = mission && stepId ? mission.steps.find((s) => s.id === stepId) : null;
+          const hint = step?.hints[1] ?? step?.hints[0];
+          if (hint) return hint.text[loc].replace(/\{bottleneck\}/g, lastMissionSnap?.bottleneck.label ?? '—');
+          const f = latestFindings[0];
+          return f ? (loc === 'en' ? f.reasonEn : f.reasonPt) : null;
         },
       })
     : null;
@@ -1930,7 +2022,7 @@ export function mountPhaseNavigation(
         (duelInvite.board?.length
           ? ` ${tReplace('duel.inviteBoard', { n: duelInvite.responses ?? duelInvite.board.length, best: duelInvite.board[0]!.score, name: duelInvite.board[0]!.name || t('duel.anon') })}`
           : ''),
-      { testId: 'duel-invite', closeLabel: t('notice.close'), timeoutMs: 20000 },
+      { testId: 'duel-invite', closeLabel: t('notice.close'), teach: true },
     ).classList.add('sdq-app-notice--canvas');
   }
   /* AD-148: o Ultimato no /play tem o botão da paleta no topo, também a corrida aberta direto por link */
@@ -2346,7 +2438,7 @@ export function mountPhaseNavigation(
 
   let runeUnlock: HTMLElement | null = null;
   let runeUnlockShown = false;
-  /** The rune card never covers the combat card: when they would overlap it waits for "Bora" (or the timeout). */
+  /** The rune card never covers the combat card: when they would overlap it waits for "Entendi". */
   const showRunes = (blockedBy: HTMLElement | null): void => {
     if (!runeLock) return;
     runeUnlock = showRuneUnlock(shell, runeLock.fresh, { storage: options.storage, onOpen: onAddHere, blockedBy });
@@ -2677,6 +2769,8 @@ export function mountPhaseNavigation(
     destroy: () => {
       if (destroyed) return;
       destroyed = true;
+      unsubscribeTips();
+      if (stuckHandle != null) stuckClock.clearTimeout(stuckHandle);
       cancelVideoExport();
       document.removeEventListener(PALETTE_DROP_EVENT, onLockedDrop, true);
       if (rogue) blueprint?.setDeleteGuard?.(null);

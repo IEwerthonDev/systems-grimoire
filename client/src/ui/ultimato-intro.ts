@@ -1,8 +1,7 @@
 import type { Locale } from '../i18n/locale';
 import { t } from '../i18n/t';
+import { closeOnEscape } from './teaching-card';
 
-/** How long the notice stays up when nobody touches it. */
-export const ULTIMATO_INTRO_MS = 5000;
 const STYLE_ID = 'sdq-ult-intro-styles';
 export const ULTIMATO_INTRO_COUNT_KEY = 'sdq-ultimato-intro-count';
 /** The notice only greets the first few fresh runs; after that the player knows the way. */
@@ -75,10 +74,8 @@ export interface UltimatoIntroOptions {
   locale: Locale;
   /** "Treinar nas Missões": back to the board (the run stays saved). */
   onMissions(): void;
-  timeoutMs?: number;
-  /** Injectable timers (tests). */
+  /** Injectable timers (tests): only the exit animation uses them. */
   setTimer?: (fn: () => void, ms: number) => number;
-  clearTimer?: (id: number) => void;
 }
 
 export interface UltimatoIntro {
@@ -91,16 +88,13 @@ function reducedMotion(): boolean {
 }
 
 /**
- * Entering the Ultimato (AD-067): a short notice that never blocks the run. It goes away by itself
- * after ~5 s, waits while the pointer or focus is on it, closes on × or Esc and points beginners to
- * the Missions.
+ * Entering the Ultimato (AD-067): a notice that never blocks the run and points beginners to the Missions. It is a
+ * recado, so it stays until × or Esc (AD-190).
  */
 export function showUltimatoIntro(host: HTMLElement, options: UltimatoIntroOptions): UltimatoIntro {
   ensureStyles();
   host.querySelector('[data-testid="ultimato-intro"]')?.remove();
   const setTimer = options.setTimer ?? ((fn, ms) => window.setTimeout(fn, ms));
-  const clearTimer = options.clearTimer ?? ((id) => window.clearTimeout(id));
-  const ms = options.timeoutMs ?? ULTIMATO_INTRO_MS;
   const { locale } = options;
 
   const root = document.createElement('div');
@@ -123,13 +117,12 @@ export function showUltimatoIntro(host: HTMLElement, options: UltimatoIntroOptio
   close.textContent = '×';
   root.append(text, close, go);
 
-  let timer: number | null = null;
   let gone = false;
+  let release: () => void = () => undefined;
   const remove = (): void => {
     if (gone) return;
     gone = true;
-    if (timer !== null) clearTimer(timer);
-    document.removeEventListener('keydown', onKey);
+    release();
     if (reducedMotion() || !root.isConnected) {
       root.remove();
       return;
@@ -138,32 +131,14 @@ export function showUltimatoIntro(host: HTMLElement, options: UltimatoIntroOptio
     root.addEventListener('animationend', () => root.remove(), { once: true });
     setTimer(() => root.remove(), 300);
   };
-  const arm = (): void => {
-    if (timer !== null) clearTimer(timer);
-    timer = setTimer(remove, ms);
-  };
-  const hold = (): void => {
-    if (timer !== null) clearTimer(timer);
-    timer = null;
-  };
-  function onKey(ev: KeyboardEvent): void {
-    if (ev.key === 'Escape' && root.contains(document.activeElement)) remove();
-  }
 
   close.addEventListener('click', remove);
   go.addEventListener('click', () => {
     remove();
     options.onMissions();
   });
-  root.addEventListener('pointerenter', hold);
-  root.addEventListener('pointerleave', arm);
-  root.addEventListener('focusin', hold);
-  root.addEventListener('focusout', (ev) => {
-    if (!root.contains(ev.relatedTarget as Node | null)) arm();
-  });
-  document.addEventListener('keydown', onKey);
 
   host.append(root);
-  arm();
+  release = closeOnEscape(root, remove);
   return { root, dismiss: remove };
 }

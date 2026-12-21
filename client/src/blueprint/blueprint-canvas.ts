@@ -1191,7 +1191,7 @@ export function mountBlueprintCanvas(host: HTMLElement): BlueprintCanvas {
     notesLayer.getNotes().find((n) => n.anchor.kind === kind && n.anchor.id === id);
   const notesFull = (): boolean => {
     if (notesLayer.getNotes().length < 40) return false;
-    showAppNotice(document.body, t('notes.full'), { testId: 'notes-full', closeLabel: t('config.close'), timeoutMs: 6000 });
+    showAppNotice(document.body, t('notes.full'), { testId: 'notes-full', closeLabel: t('config.close'), autoHide: true });
     return true;
   };
   /** AD-168: uma nota por peça ou conexão; se ela já tem, abre a edição dessa em vez de criar outra. */
@@ -1294,7 +1294,7 @@ export function mountBlueprintCanvas(host: HTMLElement): BlueprintCanvas {
       deleteNotice = showAppNotice(document.body, refusal, {
         testId: 'node-delete-blocked',
         closeLabel: t('config.close'),
-        timeoutMs: 8000,
+        autoHide: true,
       });
       return;
     }
@@ -1326,7 +1326,7 @@ export function mountBlueprintCanvas(host: HTMLElement): BlueprintCanvas {
     deleteNotice = showAppNotice(document.body, tReplace('node.deleted', { name: removed.label }), {
       testId: 'node-deleted-notice',
       closeLabel: t('config.close'),
-      timeoutMs: 8000,
+      autoHide: true,
       body: undo,
     });
     const notice = deleteNotice;

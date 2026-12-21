@@ -66,6 +66,9 @@ export interface GameState {
     hintLevel: number;
     /** The idle nudge is showing on the current step. */
     nudge: boolean;
+    /** AD-191: the goal on which "Pedir uma dica ao Mentor" is being offered (player got stuck), and offers so far. */
+    mentorOffer?: string | null;
+    mentorOffers?: number;
     /** Last thing "Mostrar no canvas" pointed at: node:<id>, type:<type> or school:<school>. */
     focus?: string;
   } | null;

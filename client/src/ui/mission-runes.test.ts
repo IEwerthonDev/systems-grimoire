@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyProgress, type ProgressState } from '@sdq/shared';
 import { setLocale } from '../i18n/locale';
 import { missionPaletteLock, missionRunes, showRuneUnlock } from './mission-runes';
+import { rereadTip } from './teaching-card';
 import { showCombatIntro } from './combat-intro';
 import { mountPalette, type PaletteHandle } from './palette';
 
@@ -78,21 +79,23 @@ describe('Grimório das missões (AD-116)', () => {
     });
   });
 
-  it('"Runa nova!" lista as runas da missão e some sozinha', () => {
+  it('"Runa nova!" lista as runas da missão e não some sozinha (AD-190)', () => {
     vi.useFakeTimers();
     const host = document.createElement('div');
     document.body.append(host);
-    const card = showRuneUnlock(host, ['serverless', 'monitoring'], { timeoutMs: 1000 })!;
+    const card = showRuneUnlock(host, ['serverless', 'monitoring'])!;
     expect(card.querySelector('h2')!.textContent).toBe('Runas novas!');
     expect([...card.querySelectorAll('[data-rune]')].map((el) => el.getAttribute('data-rune'))).toEqual(['serverless', 'monitoring']);
-    vi.advanceTimersByTime(1100);
-    expect(card.isConnected).toBe(false);
+    vi.advanceTimersByTime(120_000);
+    expect(card.isConnected).toBe(true);
     expect(showRuneUnlock(host, [])).toBeNull();
+    card.querySelector<HTMLButtonElement>('[data-testid="rune-unlock-close"]')!.click();
+    expect(card.isConnected).toBe(false);
     host.remove();
     vi.useRealTimers();
   });
 
-  it('"Ver no Grimório" abre o Grimório e qualquer toque fora fecha o cartão', () => {
+  it('"Ver no Grimório" abre o Grimório; toque fora recolhe (não fecha), reler traz de volta e Esc fecha', () => {
     const host = document.createElement('div');
     document.body.append(host);
     const onOpen = vi.fn();
@@ -102,29 +105,28 @@ describe('Grimório das missões (AD-116)', () => {
     expect(onOpen).toHaveBeenCalledOnce();
     expect(card.isConnected).toBe(false);
     const again = showRuneUnlock(host, ['serverless'])!;
-    again.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-    expect(again.isConnected).toBe(true);
     document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(again.isConnected).toBe(true);
+    expect(again.dataset.collapsed).toBe('true');
+    expect(rereadTip()).toBe(again);
+    expect(again.dataset.collapsed).toBe('false');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(again.isConnected).toBe(false);
     host.remove();
   });
 
-  it('tocar "Bora" no cartão de combate ao lado não fecha as runas (não é toque fora)', () => {
+  it('"Entendi" no cartão de combate ao lado fecha só o combate', () => {
     const host = document.createElement('div');
     document.body.append(host);
     const intro = showCombatIntro(host, { title: null, body: 'x' });
     const runes = showRuneUnlock(host, ['serverless'], { blockedBy: intro })!;
-    const go = intro.querySelector<HTMLButtonElement>('[data-testid="combat-intro-close"]')!;
-    go.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-    go.click();
+    intro.querySelector<HTMLButtonElement>('[data-testid="combat-intro-close"]')!.click();
     expect(intro.isConnected).toBe(false);
     expect(runes.isConnected).toBe(true);
-    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-    expect(runes.isConnected).toBe(false);
     host.remove();
   });
 
-  it('não cobre o cartão de combate: espera o "Bora" e só então aparece', () => {
+  it('não cobre o cartão de combate: espera o "Entendi" e só então aparece', () => {
     const host = document.createElement('div');
     document.body.append(host);
     const rect = (top: number, bottom: number) => ({ left: 100, right: 500, top, bottom, width: 400, height: bottom - top, x: 100, y: top, toJSON: () => ({}) }) as DOMRect;

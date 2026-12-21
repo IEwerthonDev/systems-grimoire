@@ -64,7 +64,7 @@ function startDemoTutorial(container: HTMLElement, blueprintHost: HTMLElement | 
     optionsHistory.replaceState(null, '', `${PLAY_PATH}${q ? `?${q}` : ''}`);
   }
   startGame(container, blueprintHost, preferences, { problemId: 'url-shortener', mode: 'study', guided: true });
-  showAppNotice(container, t('demo.carry'), { testId: 'demo-carry', closeLabel: t('notice.close'), timeoutMs: 16000 });
+  showAppNotice(container, t('demo.carry'), { testId: 'demo-carry', closeLabel: t('notice.close'), teach: true });
 }
 
 /**
@@ -218,7 +218,7 @@ function startGame(
   }
   syncPlayUrl(selection.mode === 'sandbox' && !selection.incident ? SANDBOX_PATH : PLAY_PATH);
   const notice = (): void => {
-    if (selection.notice) showAppNotice(container, selection.notice, { testId: 'lab-notice', closeLabel: t('notice.close'), timeoutMs: 8000 });
+    if (selection.notice) showAppNotice(container, selection.notice, { testId: 'lab-notice', closeLabel: t('notice.close'), autoHide: true });
   };
   if (selection.graph) {
     const record = {
@@ -310,7 +310,7 @@ function showSharedDesign(
       showAppNotice(container, t(result.status === 'missing' ? 'shareLink.missing' : 'shareLink.error'), {
         testId: 'shared-view-missing',
         closeLabel: t('notice.close'),
-        timeoutMs: 8000,
+        autoHide: true,
       });
       return;
     }
@@ -351,7 +351,7 @@ function showDuel(container: HTMLElement, blueprintHost: HTMLElement | null, pre
     if (result.status !== 'ok' || !getProblem(result.duel.problemId) || isArchivedProblemId(result.duel.problemId)) {
       syncPlayUrl(PLAY_PATH);
       showLibrary(container, blueprintHost, preferences);
-      showAppNotice(container, t(result.status === 'error' ? 'shareLink.error' : 'duel.missing'), { testId: 'duel-missing', closeLabel: t('notice.close'), timeoutMs: 8000 });
+      showAppNotice(container, t(result.status === 'error' ? 'shareLink.error' : 'duel.missing'), { testId: 'duel-missing', closeLabel: t('notice.close'), autoHide: true });
       return;
     }
     phase(container, {
@@ -513,7 +513,7 @@ export function bootstrapApp(
   if (sharedSlug === 'invalid') {
     leaveSharedUrl();
     showLibrary(container, blueprintHost, preferences);
-    showAppNotice(container, t('shareLink.missing'), { testId: 'shared-view-missing', closeLabel: t('notice.close'), timeoutMs: 8000 });
+    showAppNotice(container, t('shareLink.missing'), { testId: 'shared-view-missing', closeLabel: t('notice.close'), autoHide: true });
     return;
   }
   if (sharedSlug) {
@@ -525,7 +525,7 @@ export function bootstrapApp(
     if (duelSlug === 'invalid') {
       syncPlayUrl(PLAY_PATH);
       showLibrary(container, blueprintHost, preferences);
-      showAppNotice(container, t('duel.missing'), { testId: 'duel-missing', closeLabel: t('notice.close'), timeoutMs: 8000 });
+      showAppNotice(container, t('duel.missing'), { testId: 'duel-missing', closeLabel: t('notice.close'), autoHide: true });
       return;
     }
     showDuel(container, blueprintHost, preferences, duelSlug);
@@ -540,7 +540,7 @@ export function bootstrapApp(
       showAppNotice(container, tReplace('rogue.link.invalid', { seed: ultimato.raw.slice(0, 24) }), {
         testId: 'rogue-link-invalid',
         closeLabel: t('notice.close'),
-        timeoutMs: 8000,
+        autoHide: true,
       });
       return;
     }
@@ -579,6 +579,6 @@ export function bootstrapApp(
   showAppNotice(container, t('share.invalid'), {
     testId: 'share-invalid-notice',
     closeLabel: t('notice.close'),
-    timeoutMs: 8000,
+    autoHide: true,
   });
 }

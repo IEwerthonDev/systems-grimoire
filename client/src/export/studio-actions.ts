@@ -19,7 +19,7 @@ export interface ImportButtonOptions {
 
 function notice(host: HTMLElement, message: string, testId: string, body?: HTMLElement): void {
   host.querySelector(`[data-testid="${testId}"]`)?.remove();
-  showAppNotice(host, message, { testId, closeLabel: t('notice.close'), ...(body ? { body } : { timeoutMs: 8000 }) }).classList.add('sdq-app-notice--canvas');
+  showAppNotice(host, message, { testId, closeLabel: t('notice.close'), ...(body ? { body } : { autoHide: true }) }).classList.add('sdq-app-notice--canvas');
 }
 
 export function openImportDialog(opts: ImportButtonOptions): void {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { claimUltimatoIntro, showUltimatoIntro, ULTIMATO_INTRO_COUNT_KEY, ULTIMATO_INTRO_MS } from './ultimato-intro';
+import { claimUltimatoIntro, showUltimatoIntro, ULTIMATO_INTRO_COUNT_KEY } from './ultimato-intro';
 
 function fakeTimers() {
   let next = 1;
@@ -9,7 +9,6 @@ function fakeTimers() {
       pending.set(next, { fn, ms });
       return next++;
     },
-    clearTimer: (id: number) => void pending.delete(id),
     fire: (ms: number) => {
       for (const [id, t] of [...pending]) if (t.ms === ms) {
         pending.delete(id);
@@ -43,23 +42,23 @@ describe('Ultimato intro notice (AD-067)', () => {
     expect(document.activeElement).toBe(before);
   });
 
-  it('goes away by itself after ~5 s, waits while hovered, and closes on ×', () => {
+  it('is a recado: never leaves by itself (AD-190), closes on × and on Esc', () => {
     reduce(true);
-    expect(ULTIMATO_INTRO_MS).toBe(5000);
+    vi.useFakeTimers();
     const timers = fakeTimers();
     const host = document.createElement('div');
     document.body.append(host);
     const a = showUltimatoIntro(host, { locale: 'en', onMissions: vi.fn(), ...timers });
     expect(a.root.textContent).toContain('my favorite mode');
-    a.root.dispatchEvent(new Event('pointerenter'));
-    timers.fire(5000);
+    vi.advanceTimersByTime(60_000);
+    expect(timers.pending.size).toBe(0);
     expect(a.root.isConnected).toBe(true);
-    a.root.dispatchEvent(new Event('pointerleave'));
-    timers.fire(5000);
+    a.root.querySelector<HTMLButtonElement>('[data-testid="ultimato-intro-close"]')!.click();
     expect(a.root.isConnected).toBe(false);
     const b = showUltimatoIntro(host, { locale: 'pt-BR', onMissions: vi.fn(), ...timers });
-    b.root.querySelector<HTMLButtonElement>('[data-testid="ultimato-intro-close"]')!.click();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(b.root.isConnected).toBe(false);
+    vi.useRealTimers();
   });
 
   it('"Treinar nas Missões" closes it and calls back; with motion on it leaves with the exit animation', () => {

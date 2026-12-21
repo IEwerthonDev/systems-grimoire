@@ -1,3 +1,4 @@
+import { closeOnEscape, rememberTip } from './teaching-card';
 import {
   componentDisplayName,
   isQuestSealed,
@@ -73,6 +74,7 @@ function injectStyles(): void {
       pointer-events: none;
     }
     .sdq-rune-unlock button { pointer-events: auto; }
+    .sdq-rune-unlock[data-collapsed="true"] { display: none; }
     .sdq-rune-unlock__head { display: flex; align-items: center; gap: 8px; }
     .sdq-rune-unlock__title { margin: 0; flex: 1; font: 700 18px/1.2 var(--g-font-display); color: var(--g-arcane-hi); }
     .sdq-rune-unlock__close {
@@ -115,15 +117,15 @@ const rectsOverlap = (a: DOMRect, b: DOMRect): boolean =>
   a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0 && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 /**
- * The "Runa nova!" moment: the runes this mission brings and a way to the Grimório. It leaves on its own, on the
- * close button, or as soon as the player touches anything else (it never stands between a tap and the canvas).
- * A button of another floating card (`data-overlay-card`, e.g. "Bora") is not a touch outside.
+ * The "Runa nova!" moment: the runes this mission brings and a way to the Grimório. It teaches, so it never leaves on a
+ * timer (AD-190): the close button, "Adicionar aqui" or Esc close it; a tap elsewhere folds it away (it never stands
+ * between a tap and a button) and "Ver dica de novo" on the current goal brings it back.
  * Returns null without showing anything when it would cover `blockedBy` (the caller shows it again later).
  */
 export function showRuneUnlock(
   host: HTMLElement,
   runes: readonly ComponentType[],
-  options: { timeoutMs?: number; storage?: Storage; onOpen?: () => void; blockedBy?: HTMLElement | null } = {},
+  options: { storage?: Storage; onOpen?: () => void; blockedBy?: HTMLElement | null } = {},
 ): HTMLElement | null {
   if (runes.length === 0) return null;
   injectStyles();
@@ -158,17 +160,22 @@ export function showRuneUnlock(
     list.append(li);
   }
   root.append(head, text, list);
-  let timer = 0;
+  let release: () => void = () => undefined;
   const dismiss = (): void => {
-    window.clearTimeout(timer);
+    release();
     document.removeEventListener('pointerdown', onOutside, true);
     root.remove();
   };
+  /* AD-190: a tap elsewhere means the player wants to act: the card folds away (not closed) and "Ver dica de novo" brings it back */
   const onOutside = (event: Event): void => {
+    if (!root.isConnected) {
+      document.removeEventListener('pointerdown', onOutside, true);
+      return;
+    }
     const target = event.target as Node;
     if (root.contains(target)) return;
-    if (target instanceof Element && target.closest('[data-overlay-card] button')) return;
-    dismiss();
+    if (target instanceof Element && target.closest('[data-overlay-card] button, [data-testid="mission-tip-reread"]')) return;
+    root.dataset.collapsed = 'true';
   };
   if (options.onOpen) {
     const open = document.createElement('button');
@@ -188,7 +195,10 @@ export function showRuneUnlock(
     root.remove();
     return null;
   }
+  release = closeOnEscape(root, dismiss);
+  root.dataset.collapsed = 'false';
+  root.dataset.fold = 'hide';
   document.addEventListener('pointerdown', onOutside, true);
-  timer = window.setTimeout(dismiss, options.timeoutMs ?? 8000);
+  rememberTip('rune-unlock', root, () => (host.isConnected ? showRuneUnlock(host, runes, { ...options, blockedBy: null }) : null));
   return root;
 }

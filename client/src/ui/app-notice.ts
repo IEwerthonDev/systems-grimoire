@@ -1,3 +1,6 @@
+import { hideAfterReading } from './reading-time';
+import { closeOnEscape, rememberTip, tipClosed } from './teaching-card';
+
 const STYLE_ID = 'sdq-app-notice-styles';
 
 function ensureStyles(): void {
@@ -25,6 +28,9 @@ function ensureStyles(): void {
       font: 500 13px var(--sdq-font, system-ui, sans-serif);
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
     }
+    html.sdq-cv-on .sdq-app-notice[data-teach="true"]:not(.sdq-app-notice--canvas) {
+      top: calc(var(--cv-top, 0px) + var(--cv-hud, 0px) + 12px);
+    }
     .sdq-app-notice__body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     .sdq-app-notice__close {
       background: none; border: 0; color: inherit; cursor: pointer;
@@ -37,7 +43,10 @@ function ensureStyles(): void {
 export interface AppNoticeOptions {
   testId?: string;
   closeLabel?: string;
-  timeoutMs?: number;
+  /** A notice that does not teach ("Link copiado"): leaves after time to read it, paused under pointer or focus (AD-190). */
+  autoHide?: boolean;
+  /** A notice that teaches (a recado): stays until closed, closes on Esc and can be read again (AD-190). */
+  teach?: boolean;
   body?: HTMLElement;
 }
 
@@ -62,11 +71,27 @@ export function showAppNotice(
   close.className = 'sdq-app-notice__close';
   close.textContent = '×';
   close.setAttribute('aria-label', options.closeLabel ?? 'Close');
-  close.addEventListener('click', () => notice.remove());
+  let release: () => void = () => undefined;
+  const testId = options.testId ?? 'app-notice';
+  close.addEventListener('click', () => {
+    release();
+    notice.remove();
+    if (options.teach) tipClosed(testId);
+  });
   notice.append(body, close);
   host.append(notice);
-  if (options.timeoutMs && options.timeoutMs > 0) {
-    window.setTimeout(() => notice.remove(), options.timeoutMs);
+  if (options.teach) {
+    notice.dataset.teach = 'true';
+    /* two teaching cards never cover each other on a short screen: the one already open folds into its button */
+    const mine = notice.getBoundingClientRect();
+    for (const card of document.querySelectorAll<HTMLElement>('[data-overlay-card][data-collapsed="false"]')) {
+      const r = card.getBoundingClientRect();
+      if (r.width > 0 && mine.width > 0 && r.left < mine.right && mine.left < r.right && r.top < mine.bottom && mine.top < r.bottom) card.dataset.collapsed = 'true';
+    }
+    release = closeOnEscape(notice, () => close.click());
+    rememberTip(testId, notice, () => (host.isConnected ? showAppNotice(host, message, options) : null));
+  } else if (options.autoHide) {
+    hideAfterReading(notice, `${message} ${options.body?.textContent ?? ''}`);
   }
   return notice;
 }

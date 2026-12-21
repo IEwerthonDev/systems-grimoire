@@ -4,7 +4,7 @@ import { readLinks } from '../runes/read-links';
 import type { ArchitectureFinding, MentorAction, MentorInput, MentorResult } from '@sdq/shared';
 import { MENTOR_ACTIONS } from '@sdq/shared';
 import { getLocale, LOCALE_CHANGE_EVENT } from '../i18n/locale';
-import { describeMentorError, renderMentorError } from '../mentor/mentor-error';
+import { classifyMentorError, describeMentorError, renderMentorError } from '../mentor/mentor-error';
 import { PROVIDERS } from '../mentor/byok/providers';
 import { t } from '../i18n/t';
 import { askMentor } from '../mentor/mentor-api';
@@ -25,6 +25,8 @@ export interface MentorPanel {
   ask(input: MentorInput): Promise<MentorResult>;
   /** O modelo do jogador quando o cofre está destravado (o entrevistador usa o mesmo, AD-183). */
   ownModel(): { ask(prompt: string): Promise<string>; model: string | null } | null;
+  /** AD-191: opens and asks the hint action, the same as its button. Only runs when the player asks. */
+  askHint(): void;
   destroy(): void;
 }
 
@@ -39,6 +41,8 @@ export interface MountMentorPanelOptions {
   getContext?: () => Pick<MentorInput, 'requirements' | 'goals' | 'pitfalls'>;
   /** The player asked the mentor: it counts as a hint (blocks the `unaided` achievement). */
   onAsk?: () => void;
+  /** AD-191: the hint from the game's own rules, shown when the AI fails or hits the limit. */
+  ruleHint?: () => string | null;
 }
 
 const ACTION_KEYS: Record<MentorAction, string> = {
@@ -297,28 +301,30 @@ export function mountMentorPanel(
     if (read) resultBody.append(read);
   };
 
+  const runAction = (action: MentorAction): void => {
+    if (busy) return;
+    setBusy(true);
+    options.onAsk?.();
+    void run({
+      action,
+      graph: getGraph(),
+      findings: options.getFindings(),
+      locale: getLocale(),
+      problemBrief: options.getProblemBrief?.(),
+      budget: options.getBudget?.(),
+      ...options.getContext?.(),
+    })
+      .then(showResult)
+      .catch((err: unknown) => (action === 'hint' ? showRuleHint(err) : showError(err)))
+      .finally(() => setBusy(false));
+  };
+
   for (const action of MENTOR_ACTIONS) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'sdq-mentor__btn';
     btn.setAttribute('data-testid', `mentor-action-${action}`);
-    btn.addEventListener('click', () => {
-      if (busy) return;
-      setBusy(true);
-      options.onAsk?.();
-      void run({
-        action,
-        graph: getGraph(),
-        findings: options.getFindings(),
-        locale: getLocale(),
-        problemBrief: options.getProblemBrief?.(),
-        budget: options.getBudget?.(),
-        ...options.getContext?.(),
-      })
-        .then(showResult)
-        .catch(showError)
-        .finally(() => setBusy(false));
-    });
+    btn.addEventListener('click', () => runAction(action));
     buttons.push(btn);
     actions.append(btn);
   }
@@ -368,6 +374,29 @@ export function mountMentorPanel(
     resultBody.hidden = false;
     resultTitle.textContent = view.title;
     renderMentorError(resultBody, view);
+  }
+
+  /** The AI did not answer: the hint comes from the game's rules, saying why (AD-191). */
+  function showRuleHint(err: unknown): void {
+    const rule = options.ruleHint?.() ?? null;
+    if (!rule) {
+      showError(err);
+      return;
+    }
+    const raw = err instanceof Error ? err.message : String(err);
+    const code = (err as { code?: string } | null)?.code;
+    const kind = code === 'rate_limit' ? 'limit' : classifyMentorError(raw) === 'limit' ? 'limit' : 'down';
+    resultTitle.hidden = false;
+    resultBody.hidden = false;
+    resultTitle.textContent = t('mentor.rule.title');
+    const why = document.createElement('p');
+    why.className = 'sdq-mentor__err';
+    why.setAttribute('data-testid', 'mentor-rule-why');
+    why.textContent = t(kind === 'limit' ? 'mentor.rule.limit' : 'mentor.rule.down');
+    const tip = document.createElement('p');
+    tip.setAttribute('data-testid', 'mentor-rule-hint');
+    tip.textContent = rule;
+    resultBody.replaceChildren(why, tip);
   }
 
   function run(input: Parameters<typeof serverAsk>[0]): Promise<MentorResult> {
@@ -463,6 +492,10 @@ export function mountMentorPanel(
     isOpen: () => !root.classList.contains('sdq-mentor--collapsed') && !root.hidden,
     ask: (input) => run(input),
     ownModel: () => (ownActive() ? { ask: (prompt: string) => vault.ask(prompt), model: vault.state().model } : null),
+    askHint() {
+      open();
+      runAction('hint');
+    },
     setVisible(visible: boolean) {
       root.hidden = !visible;
       fab.hidden = !visible || !root.classList.contains('sdq-mentor--collapsed');

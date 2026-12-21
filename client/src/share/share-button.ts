@@ -83,7 +83,7 @@ export function wireShareButton(button: HTMLButtonElement, options: ShareButtonO
             showAppNotice(options.host, t('shareLink.fallback'), { testId: 'share-copy-failed', closeLabel: t('notice.close'), body: linkBody(href, copy) });
           },
           onOversized: (_json, message) => {
-            showAppNotice(options.host, message, { testId: 'share-oversized', closeLabel: t('notice.close'), timeoutMs: 6000 });
+            showAppNotice(options.host, message, { testId: 'share-oversized', closeLabel: t('notice.close'), autoHide: true });
           },
         });
       })

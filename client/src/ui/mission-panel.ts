@@ -24,6 +24,13 @@ export interface MissionPanelOptions {
   autoHintLevel?: 0 | 1 | 2 | 3;
   /** Guided tutorial (AD-189): each step's line on what the screen shows, and what stars and the score mean at the end. */
   tutorial?: boolean;
+  /** AD-190: the last teaching card (combat card, recado) can be opened again from the current goal. */
+  tips?: { has(): boolean; reread(): void };
+  /**
+   * AD-191: "Pedir uma dica ao Mentor" next to the current goal; `offered` is the goal the player got stuck on
+   * (the button gets a short line once, until dismissed). The AI only runs on the click.
+   */
+  mentor?: { ask(): void; offered(): string | null; dismiss(): void };
   reducedMotion?(): boolean;
 }
 
@@ -131,6 +138,14 @@ function injectStyles(): void {
     .sdq-goals__btn:focus-visible { outline: 2px solid var(--g-arcane); outline-offset: 2px; }
     .sdq-goals__btn[data-nudge="true"] { border-color: var(--g-bone); animation: sdq-goals-nudge 800ms ease-out 1; }
     .sdq-goals__nudge { margin: 0; font-size: 13px; color: var(--g-dust); }
+    .sdq-goals__btn[data-nudge="static"] { border-color: var(--g-bone); }
+    .sdq-goals__mentor { display: grid; gap: 4px; margin-top: 6px; }
+    .sdq-goals__mentor > .sdq-goals__btn { justify-self: start; }
+    .sdq-goals__mentor small { font-size: 12px; color: var(--g-dust); }
+    .sdq-goals__offer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-size: 13px; color: var(--g-bone); }
+    .sdq-goals__offer button { min-height: 32px; padding: 0 8px; background: none; border: 0; color: var(--g-dust); text-decoration: underline; cursor: pointer; font: inherit; }
+    .sdq-goals__offer button:focus-visible { outline: 2px solid var(--g-arcane); outline-offset: 2px; }
+    @media (pointer: coarse) { .sdq-goals__offer button { min-height: 44px; } }
     @keyframes sdq-goals-nudge {
       0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--g-bone) 50%, transparent); }
       100% { box-shadow: 0 0 0 8px transparent; }
@@ -242,7 +257,48 @@ export function mountMissionPanel(options: MissionPanelOptions): MissionPanel {
       show.addEventListener('click', () => options.onShowOnCanvas?.(focus, snap));
       actions.append(show);
     }
+    if (options.tips?.has()) {
+      const again = document.createElement('button');
+      again.type = 'button';
+      again.className = 'sdq-goals__btn';
+      again.setAttribute('data-testid', 'mission-tip-reread');
+      again.textContent = t('tips.reread');
+      again.addEventListener('click', () => options.tips?.reread());
+      actions.append(again);
+    }
     if (actions.childElementCount) wrap.append(actions);
+    if (options.mentor) {
+      const box = document.createElement('div');
+      box.className = 'sdq-goals__mentor';
+      const offer = options.mentor.offered() === stepId;
+      if (offer) {
+        const line = document.createElement('p');
+        line.className = 'sdq-goals__offer';
+        line.setAttribute('data-testid', 'mission-mentor-offer');
+        line.textContent = t('goals.mentorOffer');
+        const no = document.createElement('button');
+        no.type = 'button';
+        no.setAttribute('data-testid', 'mission-mentor-offer-dismiss');
+        no.textContent = t('goals.mentorOfferDismiss');
+        no.addEventListener('click', () => options.mentor?.dismiss());
+        line.append(no);
+        box.append(line);
+      }
+      const ask = document.createElement('button');
+      ask.type = 'button';
+      ask.className = 'sdq-goals__btn';
+      ask.setAttribute('data-testid', 'mission-mentor-hint');
+      ask.textContent = t('goals.mentorHint');
+      if (offer) ask.dataset.nudge = 'static';
+      const note = document.createElement('small');
+      note.id = `sdq-mentor-note-${stepId}`;
+      note.setAttribute('data-testid', 'mission-mentor-note');
+      note.textContent = t('goals.mentorHintNote');
+      ask.setAttribute('aria-describedby', note.id);
+      ask.addEventListener('click', () => options.mentor?.ask());
+      box.append(ask, note);
+      wrap.append(box);
+    }
     if (nudgeOn && level === 0) {
       const p = document.createElement('p');
       p.className = 'sdq-goals__nudge';
