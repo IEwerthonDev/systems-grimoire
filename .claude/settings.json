@@ -1,9 +1,10 @@
 {
+  "attribution": { "commit": "", "pr": "", "sessionUrl": false },
   "hooks": {
     "Stop": [
       {
         "hooks": [
-          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/audit-stop.mjs\"", "timeout": 15 }
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/typecheck-stop.mjs\"", "timeout": 120 }
         ]
       }
     ]
